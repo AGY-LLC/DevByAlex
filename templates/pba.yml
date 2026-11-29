@@ -72,7 +72,12 @@ gates:
     type: command
     setup: none
     install: false
-    run: bash .claude/templates/check-verification-artifacts.sh
+    run: |
+      files=$(git ls-files -- verification-artifacts/ docs/acceptance-runs/ docs/visual-qa/) || exit 1
+      if [ -n "$files" ]; then
+        printf 'Save verification evidence as a CI artifact or in ignored local storage. Remove these tracked files:\n%s\n' "$files" >&2
+        exit 1
+      fi
 
 # ── branch configuration for statically generated workflows ────────────────
 # The reusable workflow follows the triggers in .github/workflows/ci.yml.

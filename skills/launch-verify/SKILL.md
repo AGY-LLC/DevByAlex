@@ -32,9 +32,10 @@ env vars.
   R8-minified, so stripped code only fails there; fix it with keep rules, per
   `../../knowledge/stack/react-native.md`). A surface with no runner is marked
   `[skipped]` with the reason.
-- Run artifacts (reporter output, results, traces, screenshots) are under
-  `verification-artifacts/acceptance/<revision>/` by surface.
-- Every failure is triaged in the pull request or existing issue with links to the run artifacts:
+- Run artifacts (reporter output, results, traces, screenshots) are uploaded to
+  CI or shared verification storage for the exact revision. Local capture files
+  go under `verification-artifacts/acceptance/<revision>/` by surface.
+- Every failure is triaged in the pull request or existing issue with a link to the shared run:
   - a real app or staging defect becomes an `ACC-xxx` finding with severity,
     scenario and step, expected vs. actual, artifact path, surface and likely
     source file (`issue-checker` first when it might be a flake);

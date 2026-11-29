@@ -40,9 +40,10 @@ Alex's approval.
 - STATUS is reconciled after every unit, from the unit's report alone
   (`../../knowledge/workflow/doc-maintenance.md`): its row or checkboxes, `## Next
   action`, and a log line (branch, commit, what changed, IDs cleared) ending
-  `pulse: <staging URL> · <1-3 screenshot paths>` when customer-facing UI
-  changed (reusing the unit's own `verification-artifacts/visual-qa/` captures), else
-  `pulse: n/a`. Resolved blockers are deleted and the log stays near 15 lines.
+  `pulse: <staging URL> · <CI artifact or shared verification run URL>` when
+  customer-facing UI changed. Use the unit's captures and record `pulse: evidence
+  pending` while they only exist locally. Use `pulse: n/a` for changes without
+  customer-facing UI. Resolved blockers are deleted and the log stays near 15 lines.
 - The closing report gives the goal and whether it was reached, units done with
   commits, the lanes' end state, every blocker, and the next action
   (`/launch-observability` once the dev stage is complete; launch stays

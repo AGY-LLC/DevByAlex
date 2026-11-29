@@ -207,8 +207,18 @@ place_one "$REPO_DIR/knowledge" "$CLAUDE_DIR"
 if [ "$MODE" != "uninstall" ]; then
   ARTIFACT_IGNORE="$TARGET_DIR/.gitignore"
   if [ -L "$ARTIFACT_IGNORE" ]; then
-    echo "Add /verification-artifacts/ to the app's ignore rules through its .gitignore symlink." >&2
-  elif ! grep -Fxq '/verification-artifacts/' "$ARTIFACT_IGNORE" 2>/dev/null; then
+    ARTIFACT_IGNORE=""
+    if prefix="$(git -C "$TARGET_DIR" rev-parse --show-prefix 2>/dev/null)" && [ -z "$prefix" ]; then
+      ARTIFACT_IGNORE="$(git -C "$TARGET_DIR" rev-parse --path-format=absolute --git-path info/exclude)"
+    fi
+    if [ -z "$ARTIFACT_IGNORE" ] || [ -L "$ARTIFACT_IGNORE" ]; then
+      echo "Git skips symlinked .gitignore files. Use a regular .gitignore with /verification-artifacts/." >&2
+      ARTIFACT_IGNORE=""
+    else
+      mkdir -p "$(dirname "$ARTIFACT_IGNORE")"
+    fi
+  fi
+  if [ -n "$ARTIFACT_IGNORE" ] && ! grep -Fxq '/verification-artifacts/' "$ARTIFACT_IGNORE" 2>/dev/null; then
     printf '\n/verification-artifacts/\n' >> "$ARTIFACT_IGNORE"
   fi
 fi
