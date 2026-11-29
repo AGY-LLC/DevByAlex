@@ -17,4 +17,17 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
           persist-credentials: false
-      - run: bash test/verification-artifacts.test.sh
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          repository: AGY-LLC/PipelineByAlex
+          ref: 60baf46394c294a9ceb2ca8ded1ede69bab06107
+          path: .pba-tool
+          persist-credentials: false
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271
+        with:
+          package_json_file: .pba-tool/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - run: pnpm -C .pba-tool install --frozen-lockfile
+      - run: bash test/verification-artifacts.test.sh .pba-tool

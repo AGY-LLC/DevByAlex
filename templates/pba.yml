@@ -91,7 +91,7 @@ ci:
 # so CI owns the gated deploy. Each project's Root Directory is set to its dir in
 # the Vercel dashboard, so the CLI runs from repo root (dir: "."). Secrets:
 # VERCEL_TOKEN, VERCEL_ORG_ID, and a per-project VERCEL_PROJECT_ID.
-targets:
+# targets:
   # ── Marketing site → apex domain ────────────────────────────────────────────
   # marketing-staging:
   #   type: vercel
@@ -152,8 +152,8 @@ targets:
 # Uncomment once the `targets` above are filled in.
 # deploy:
 #   staging:
-#     needs_ci: [marketing, web, audit, prisma-drift]
+#     needs_ci: [marketing, web, audit, prisma-drift, verification-artifacts]
 #     order: [marketing-staging, migrate-staging, web-staging]
 #   main:
-#     needs_ci: [marketing, web, audit, prisma-drift]
+#     needs_ci: [marketing, web, audit, prisma-drift, verification-artifacts]
 #     order: [marketing-prod, migrate-prod, web-prod]
