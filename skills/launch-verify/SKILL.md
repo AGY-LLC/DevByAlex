@@ -33,8 +33,8 @@ env vars.
   `../../knowledge/stack/react-native.md`). A surface with no runner is marked
   `[skipped]` with the reason.
 - Run artifacts (reporter output, results, traces, screenshots) are under
-  `docs/acceptance-runs/<run-date>/` by surface.
-- Every failure is triaged in `docs/acceptance-runs/<run-date>/FINDINGS.md`:
+  `verification-artifacts/acceptance/<revision>/` by surface.
+- Every failure is triaged in the pull request or existing issue with links to the run artifacts:
   - a real app or staging defect becomes an `ACC-xxx` finding with severity,
     scenario and step, expected vs. actual, artifact path, surface and likely
     source file (`issue-checker` first when it might be a flake);

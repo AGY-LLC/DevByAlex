@@ -37,7 +37,7 @@ the ADRs of whatever each entry touches.
     existing suite;
   - typecheck, lint and the full suite are green;
   - changed copy passed a prose pass, and anything visual passed
-    `design-critic` on screenshots under `docs/visual-qa/<run-date>/`;
+    `design-critic` on screenshots under `verification-artifacts/visual-qa/<revision>/`;
   - a reshaped user-facing flow covered by an acceptance flow
     (`knowledge/workflow/e2e-gate.md`) has its Playwright or Maestro flow
     updated and re-run green;

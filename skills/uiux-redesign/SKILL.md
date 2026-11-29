@@ -155,7 +155,7 @@ not get a pass because it's "just visual":
   self-declared. Capture screenshots of **every swept surface** in its key states
   (populated, empty, loading, error; light + dark where supported): web via
   Playwright against the running app, native via the simulator/Maestro capture
-  flow from `/launch-visual-qa`: save them under `docs/visual-qa/<run-date>/`,
+  flow from `/launch-visual-qa`: save them under `verification-artifacts/visual-qa/<revision>/`,
   and spawn the **`design-critic`** agent (this plugin's `agents/design-critic.md`;
   fall back to `general-purpose` with that brief) with the screenshot paths, the
   new `docs/DESIGN.md` (tokens + real-world references), the wireframes, and the

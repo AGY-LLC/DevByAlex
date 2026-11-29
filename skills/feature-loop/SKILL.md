@@ -42,7 +42,7 @@ All four gates hold on the same commit:
    - The feature matches the guide and wireframes; intentional drift is
      flagged for Alex, never silent.
    - Customer-facing UI passed `design-critic` on screenshots of its key
-     states (`docs/visual-qa/<run-date>/`); otherwise `design vetting: n/a`.
+     states (`verification-artifacts/visual-qa/<revision>/`); otherwise `design vetting: n/a`.
    - The golden path ran green against the running app; otherwise `e2e: n/a`.
    - `docs/wireframes/README.md` lists the feature's screens and states, with
      unbuilt states marked **(missing)**.

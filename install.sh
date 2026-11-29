@@ -204,6 +204,15 @@ place_one "$REPO_DIR/templates" "$CLAUDE_DIR"
 # here and <app>/.claude/knowledge in a provisioned app.
 place_one "$REPO_DIR/knowledge" "$CLAUDE_DIR"
 
+if [ "$MODE" != "uninstall" ]; then
+  ARTIFACT_IGNORE="$TARGET_DIR/.gitignore"
+  if [ -L "$ARTIFACT_IGNORE" ]; then
+    echo "Add /verification-artifacts/ to the app's ignore rules through its .gitignore symlink." >&2
+  elif ! grep -Fxq '/verification-artifacts/' "$ARTIFACT_IGNORE" 2>/dev/null; then
+    printf '\n/verification-artifacts/\n' >> "$ARTIFACT_IGNORE"
+  fi
+fi
+
 # tools/media is the opt-in media toolkit (S3 filing, verified transfers, run
 # manifests, render integration). It is a runnable package, so it lands in the
 # app's tree at tools/media rather than under .claude/. Only the toolkit's own

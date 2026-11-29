@@ -33,7 +33,7 @@ defaults to both.
   flows under `.maestro/` (minimal navigation flows written if none exist) on
   one fixed current device profile per platform, with seed accounts. States the
   UI can't reach are `[manual]`. Screenshots are named
-  `<platform>-<screen>-<state>` under `docs/visual-qa/<run-date>/` by platform.
+  `<platform>-<screen>-<state>` under `verification-artifacts/visual-qa/<revision>/` by platform.
   A platform whose tooling is missing is skipped with the reason recorded.
 - `design-critic` (`agents/design-critic.md`, or `general-purpose` with that
   brief) reviewed every screenshot against its wireframe, `docs/DESIGN.md`,
@@ -45,7 +45,7 @@ defaults to both.
   feel (navigation, back and swipe-back, hit targets, Dynamic Type and font
   scaling), iOS and Android parity bugs, and clear AI-UI tells (depth is
   `uiux-audit`'s).
-- `docs/visual-qa/<run-date>/FINDINGS.md` lists each finding as `VIS-xxx` with
+- The pull request or existing issue lists each finding as `VIS-xxx` with
   severity (`blocker`, `high`, `medium`, `low`), screenshot path, platforms,
   likely source file, and what's wrong versus what right looks like.
 - `fix-errors` drove the queue to zero (`issue-checker` first on findings that
