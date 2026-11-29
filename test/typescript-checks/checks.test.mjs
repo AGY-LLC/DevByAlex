@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -47,17 +47,27 @@ import quality from "./config/devbyalex/eslint-typescript.mjs";
 
 export default [
   {
-    files: ["**/*.{ts,tsx,mts,cts}"],
+    files: ["**/*.{ts,tsx}"],
     languageOptions: { parser: tseslint.parser },
     plugins: { "@typescript-eslint": tseslint.plugin },
   },
   quality,
 ];
 `);
-  writeFileSync(join(app, "tsconfig.json"), JSON.stringify({
-    extends: "./config/devbyalex/tsconfig.strict.json",
+  const workspaceConfig = {
     compilerOptions: { noEmit: true, types: [] },
     files: ["valid.ts"],
+  };
+  writeFileSync(join(app, "tsconfig.framework.json"), JSON.stringify({
+    compilerOptions: { strict: false },
+  }));
+  writeFileSync(join(app, "tsconfig.framework-only.json"), JSON.stringify({
+    extends: "./tsconfig.framework.json",
+    ...workspaceConfig,
+  }));
+  writeFileSync(join(app, "tsconfig.json"), JSON.stringify({
+    extends: ["./tsconfig.framework.json", "./config/devbyalex/tsconfig.strict.json"],
+    ...workspaceConfig,
   }));
   writeFileSync(join(app, "valid.ts"), `
 export function length(value: unknown): number {
@@ -67,6 +77,9 @@ export function length(value: unknown): number {
 // @ts-expect-error this fixture checks that documented type exceptions work
 export const fixture: number = "invalid";
 `);
+  writeFileSync(join(app, "component.tsx"), "export const component = <div />;\n");
+  writeFileSync(join(app, "module.mts"), "export const value: number = 1;\n");
+  writeFileSync(join(app, "module.cts"), "export const value: number = 1;\n");
 
   const run = (cli, ...args) => spawnSync(process.execPath, [join(dependencies, cli), ...args], {
     cwd: app,
@@ -74,8 +87,13 @@ export const fixture: number = "invalid";
   });
   const lint = (...files) => run("eslint/bin/eslint.js", "--format", "json", ...files);
   const typecheck = () => run("typescript/bin/tsc", "-p", "tsconfig.json");
-  const validLint = lint("valid.ts");
+  const validLint = lint(".");
   assert.equal(validLint.status, 0, validLint.stdout + validLint.stderr);
+  const linted = JSON.parse(validLint.stdout).map(({ filePath }) => basename(filePath));
+  assert.ok(linted.includes("valid.ts"));
+  assert.ok(linted.includes("component.tsx"));
+  assert.ok(!linted.includes("module.mts"));
+  assert.ok(!linted.includes("module.cts"));
   const validTypes = typecheck();
   assert.equal(validTypes.status, 0, validTypes.stdout + validTypes.stderr);
 
@@ -106,6 +124,8 @@ export const unchanged = true;
   assert.ok(messages.some(({ message }) => message.startsWith("Unused eslint-disable directive")));
 
   writeFileSync(join(app, "valid.ts"), "export function length(value: string | null) { return value.length; }\n");
+  const frameworkTypes = run("typescript/bin/tsc", "-p", "tsconfig.framework-only.json");
+  assert.equal(frameworkTypes.status, 0, frameworkTypes.stdout + frameworkTypes.stderr);
   const invalidTypes = typecheck();
   assert.notEqual(invalidTypes.status, 0, invalidTypes.stdout + invalidTypes.stderr);
   assert.match(invalidTypes.stdout, /TS18047: 'value' is possibly 'null'/);

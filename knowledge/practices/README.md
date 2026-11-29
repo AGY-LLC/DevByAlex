@@ -1,13 +1,13 @@
 # Engineering practices
 
 Keep repeatable requirements in the project's checked-in configuration, scripts,
-and tests. Run the same commands in local verification and CI. Review changes to
-those checks with the same care as changes to the application.
+and tests. Review changes to those checks with the same care as changes to the
+application.
 
 ## Repository checks
 
-The [Pipeline by Alex scaffold](../../templates/pba.yml) includes two Git checks.
-Keep them in the app's `pba.yml` when it adopts the scaffold.
+The [Pipeline by Alex scaffold](../../templates/pba.yml) includes two Git checks
+that run in CI. Keep them in the app's `pba.yml` when it adopts the scaffold.
 
 - `verification-artifacts` rejects tracked run output. Save captures and traces
   to CI artifacts, shared storage, or the ignored `verification-artifacts/`.
@@ -17,8 +17,8 @@ Keep them in the app's `pba.yml` when it adopts the scaffold.
   contents.
 
 The default TypeScript component steps run the app's `typecheck`, `lint`, and
-`test` scripts in CI. Use `/verify` to run the commands locally, or wire them
-into the project's Git hooks for automatic local enforcement.
+`test` scripts in CI. Use `/verify` for those workspace commands locally. A
+project can wire its local checks into Git hooks for automatic execution.
 
 ## TypeScript checks
 
@@ -29,13 +29,15 @@ DBA templates can copy the same files from `.claude/templates/quality/`.
 Commit the copies as app-owned files.
 
 1. Extend `tsconfig.strict.json` from each TypeScript workspace's config or
-   from its shared parent. Keep the framework's config and use a relative path
-   from the file that extends the preset.
-2. Import `eslint-typescript.mjs` into the app's flat ESLint config and append it
-   after the framework's TypeScript config. That config supplies the TypeScript
-   parser and `@typescript-eslint` plugin. The preset checks explicit `any`,
-   TypeScript suppressions, unused lint suppressions, empty blocks, and
-   unnecessary `let` declarations.
+   from its shared parent. When composing an `extends` array, put the preset
+   after the framework config. Resolve its path from the config that extends it.
+2. Use the framework's supported ESLint version. Import
+   `eslint-typescript.mjs` into the app's flat config and append it after the
+   framework's TypeScript config, which supplies the parser and
+   `@typescript-eslint` plugin. The preset checks `.ts` and `.tsx` files for
+   explicit `any`, TypeScript suppressions, unused lint suppressions, empty
+   blocks, and unnecessary `let` declarations. Projects can extend the rules
+   to other extensions where their parser and plugin are configured for them.
 3. Run `tsc --noEmit` and ESLint through each workspace's existing scripts.
    Keep applicable CI jobs required for the project's merge workflow. Projects
    with established equivalent checks can use their own configuration.

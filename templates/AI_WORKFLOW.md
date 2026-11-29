@@ -34,10 +34,9 @@ check templates and how to adopt them.
      until the three gates in `docs/STATUS.md` are checked.
 
 2. **Dev** (autonomous once gates are met)
-   - `/dev-scaffold`: one-time baseline: monorepo topology (`marketing/` apex +
-     `web/` full-stack app on app.domain + optional `app/` mobile), branch model
-     (protected `main` = production, `staging` = working line), skeleton, tooling,
-     tests, and CI + deploy via Pipeline by Alex (`pba.yml` + thin caller).
+   - `/dev-scaffold` sets up the agreed topology, branch model, tooling, tests,
+     and CI. The common layout is `marketing/`, a full-stack `web/`, and an
+     optional mobile `app/` with Pipeline by Alex for CI and deployment.
    - `/dev-auth`: authentication is the first and most important feature after
      scaffold; build the app-specific password/passwordless contract and
      exhaustively validate it. Every later feature reruns its regression suite.

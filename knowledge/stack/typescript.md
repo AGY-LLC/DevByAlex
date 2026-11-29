@@ -19,8 +19,8 @@ and toolchain in the project guide.
   (peer `<6.1`) and ts-jest (peer `<7`) break beside it. `tsgo --noEmit` is
   fine as an optional fast type check.
 - Moving to 7 is a recorded decision in `docs/DECISIONS.md` once
-  typescript-eslint supports it. 7 turns `strict` on by default and makes 6.0
-  deprecations errors, so check tsconfig then.
+  typescript-eslint supports it. Review tsconfig for 6.0 deprecations before
+  upgrading.
 
 ---
 
@@ -28,6 +28,8 @@ and toolchain in the project guide.
 
 Use the [TypeScript presets](../practices/README.md#typescript-checks) in
 the project's compiler and ESLint configuration. Run both checks in CI.
+TypeScript 6 defaults to strict mode. The explicit preset also applies it
+when a framework's base config turns it off.
 
 `strict: true` enables a bundle of checks:
 - `strictNullChecks`: the most important one. Variables can't be `null` or `undefined` without explicitly handling it.

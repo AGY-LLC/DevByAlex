@@ -1,6 +1,6 @@
 export default {
   name: "devbyalex/typescript",
-  files: ["**/*.{ts,tsx,mts,cts}"],
+  files: ["**/*.{ts,tsx}"],
   linterOptions: {
     reportUnusedDisableDirectives: "error",
   },
