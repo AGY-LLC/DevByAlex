@@ -1,13 +1,14 @@
 ---
 id: stack-typescript
 title: "TypeScript"
-summary: "Default language for every project. Pin 6.0 for now; strict mode always."
+summary: "The default for JavaScript application stacks, with guidance on compiler and lint configuration."
 tags: ["stack", "typescript"]
 updated: 2026-11-11
 ---
 # TypeScript
 
-My non-negotiable. Every project I write now is TypeScript. The question is just how strictly to configure it.
+TypeScript is DBA's default for JavaScript applications. Choose the language
+and toolchain in the project guide.
 
 ---
 
@@ -23,16 +24,10 @@ My non-negotiable. Every project I write now is TypeScript. The question is just
 
 ---
 
-## Strict mode
+## Compiler and lint checks
 
-`tsconfig.json`:
-```json
-{
-  "compilerOptions": {
-    "strict": true
-  }
-}
-```
+Use the [TypeScript presets](../practices/README.md#typescript-checks) in
+the project's compiler and ESLint configuration. Run both checks in CI.
 
 `strict: true` enables a bundle of checks:
 - `strictNullChecks`: the most important one. Variables can't be `null` or `undefined` without explicitly handling it.
@@ -40,7 +35,7 @@ My non-negotiable. Every project I write now is TypeScript. The question is just
 - `strictFunctionTypes`: better function type checking
 - And others
 
-I don't weaken these. If something doesn't type-check under strict mode, I fix the types: I don't turn off the check.
+Follow the compiler diagnostic to the type or invariant the code needs.
 
 ---
 
@@ -59,7 +54,8 @@ function processData(data: unknown) {
 }
 ```
 
-The one place `any` might appear: third-party libraries with poor type coverage. In that case, wrap the call and return a typed result so the `any` doesn't leak into your code.
+For a third-party library with incomplete types, wrap the call and return a
+typed result. Keep any required lint exception scoped to the adapter.
 
 ---
 
@@ -163,7 +159,7 @@ The `create-next-app` tsconfig is fine as a starting point. Things I usually add
 {
   "compilerOptions": {
     "strict": true,
-    "noUncheckedIndexedAccess": true,   ← catches array out-of-bounds
+    "noUncheckedIndexedAccess": true,
     "paths": {
       "@/*": ["./*"]
     }
@@ -175,34 +171,10 @@ The `create-next-app` tsconfig is fine as a starting point. Things I usually add
 
 ---
 
-## Current stance
-
-**TypeScript everywhere, strict mode, no `any`.** Not negotiable.
-
----
-
-## Rules
-
-- `strict: true` in tsconfig. No weakening.
-- No `any`. Use `unknown` and narrow, or fix the underlying type issue.
-- Types are inferred from Zod schemas and Prisma: don't write duplicate interfaces.
-- Path aliases over deep relative imports.
-
 ## Preferences
 
 - `type` over `interface` for most things (personal preference, low stakes)
 - `noUncheckedIndexedAccess: true` for new projects
 - Keep types colocated with what they describe, not in a giant `types/index.ts`
-
-## AI notes
-
-AI writes TypeScript well. Common issues:
-- Generates `any` types when it's not sure: always ask for `unknown` and narrowing instead
-- Sometimes generates `interface` vs `type` inconsistently: cosmetic but worth standardizing in a codebase
-- TypeScript generic inference can be tricky; AI sometimes over-annotates where inference would work, or under-annotates where it wouldn't
-
-Useful instruction to add to prompts: *"TypeScript strict mode. No `any`. Use `unknown` if the type is genuinely unknown. Infer types from Zod schemas with `z.infer<>`."*
-
----
 
 *See also: [Zod](./zod.md)*

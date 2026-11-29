@@ -55,7 +55,7 @@ components:
   #   dir: app
   #   language: node
   #   mobile: true
-  #   steps: [install, typecheck, test]
+  #   steps: [install, typecheck, lint, test]
 
 # ── gates: extra blocking checks beyond the per-component jobs ──────────────
 gates:
@@ -76,6 +76,16 @@ gates:
       files=$(git ls-files -- verification-artifacts/ docs/acceptance-runs/ docs/visual-qa/) || exit 1
       if [ -n "$files" ]; then
         printf 'Save verification evidence as a CI artifact or in ignored local storage. Remove these tracked files:\n%s\n' "$files" >&2
+        exit 1
+      fi
+  local-env-files:
+    type: command
+    setup: none
+    install: false
+    run: |
+      files=$(git ls-files -- ':(glob)**/.env' ':(glob)**/.env.local' ':(glob)**/.env.*.local') || exit 1
+      if [ -n "$files" ]; then
+        printf 'Keep local dotenv files outside source control. Remove these tracked files:\n%s\n' "$files" >&2
         exit 1
       fi
 
@@ -152,8 +162,8 @@ ci:
 # Uncomment once the `targets` above are filled in.
 # deploy:
 #   staging:
-#     needs_ci: [marketing, web, audit, prisma-drift, verification-artifacts]
+#     needs_ci: [marketing, web, audit, prisma-drift, verification-artifacts, local-env-files]
 #     order: [marketing-staging, migrate-staging, web-staging]
 #   main:
-#     needs_ci: [marketing, web, audit, prisma-drift, verification-artifacts]
+#     needs_ci: [marketing, web, audit, prisma-drift, verification-artifacts, local-env-files]
 #     order: [marketing-prod, migrate-prod, web-prod]

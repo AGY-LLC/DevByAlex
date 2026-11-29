@@ -4,6 +4,11 @@ This project is built with the **DevByAlex** autonomous workflow.
 `docs/DECISIONS.md` holds the project's Goal, Hard rules and decisions;
 `docs/STATUS.md` is the live control file; this file is the map.
 
+The project's CI, compiler and lint config, and test suites define what runs
+automatically. Use `/verify` to run project checks locally. See
+[Engineering practices](../.claude/knowledge/practices/README.md) for DBA's
+check templates and how to adopt them.
+
 ## Stages
 
 1. **Plan** (human-gated)
