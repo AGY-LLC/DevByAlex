@@ -1,6 +1,6 @@
 ---
 name: dev-scaffold
-description: "One-time DevByAlex project baseline. Use when the user says 'scaffold the app' or 'set up the project baseline', after the guide and wireframes are approved, or when a goal run reaches an unscaffolded repo. Sets the monorepo topology (marketing/, web/ Next.js on app.domain, optional app/ Expo), the branch model (protected main = production, staging = working line), deps, strict TypeScript, lint, a green test, Prisma 7, Zod env, design baseline, and CI + deploy via Pipeline by Alex. Runs once per project."
+description: "One-time DevByAlex project baseline. Use when the user says 'scaffold the app' or 'set up the project baseline', after the guide and wireframes are approved, or when a goal run reaches an unscaffolded repo. Sets up the agreed topology, branch model, stack, lint and test commands, design baseline, CI and deploy pipeline. Runs once per project."
 argument-hint: "[optional: stack overrides]"
 license: MIT
 metadata:
@@ -25,47 +25,48 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
 
 ## Done when
 
-- The repo has the topology below, with shared config (tsconfig base with
-  `strict: true`, `eslint.config.js`, format, editorconfig, `.gitignore`) at
-  the pnpm workspace root and each workspace extending it.
-- `main` exists on the remote as production and the work sits on `staging`.
-- `web/` boots with its directory conventions (`app/` routes, `components/`,
-  `services/`, `lib/`, `tests/`), a Zod-validated env module, `.env.example`
-  (names only), Prisma 7 with an empty schema and first-migration plumbing, a
-  `/api/health` route, and one green example test.
-- `marketing/` (user-facing) boots with a home route, brand tokens from
-  `docs/BRAND.md` and a CTA to `app.{{domain}}`; `app/` (mobile) boots to a
-  screen against `app.{{domain}}/api` with one green test.
-- The design baseline from `docs/design/RESOURCES.md` is in: the custom app
-  loader (wired to initial load, route transitions and Suspense, reading as the
-  `docs/DESIGN.md` style, with a `prefers-reduced-motion` fallback) or an
-  override recorded in `RESOURCES.md`, and a 1200×630 OG image generated from
-  brand tokens on every web surface (`opengraph-image.tsx` with `next/og`,
-  `og:image` and `twitter:image` as absolute URLs). The **Custom app loader**
-  row in STATUS is checked.
-- Secrets are provisioned through passworder
-  (`../../knowledge/stack/secrets-passworder.md`): `docs/secrets.manifest.json`
-  filled, `generated` entries generated, `provided` ones requested with obtain
-  hints, the local env file written, the project registered with components
-  mirroring the `pba.yml` targets, staging synced and verified. Without the
-  passworder MCP, provisioning is a STATUS blocker instead.
-- CI and deploy run through Pipeline by Alex: `pba.yml` (from
-  `../../templates/pba.yml`) tailored with the real components, dirs, test env
-  vars, deploy targets and per-branch chains (`staging` to staging, `main` to
-  production, migrate before the web deploy), and `.github/workflows/ci.yml`
-  is the thin caller from `../../templates/ci-caller.yml`. Each Vercel project
-  has `vercel.json` `"git": {"deploymentEnabled": false}`. `pba check` passes
-  where available. A target whose secrets don't exist yet stays commented.
-- Install, lint, typecheck, test and build pass in every workspace.
-- `CLAUDE.md` documents the workspace layout and conventions. `web/` and
-  `marketing/` keep Next's managed `AGENTS.md` block as generated, committed
-  and imported from their `CLAUDE.md` (`@AGENTS.md`).
+- The repo has the agreed topology and shared formatting, editor, ignore,
+  lint, and compiler configuration where applicable. TypeScript workspaces
+  use the [DBA presets](../../knowledge/practices/README.md) or existing
+  equivalent checks through the project's own configs and scripts.
+- The remote branches reflect the project's approved branch model.
+- Each workspace starts and has a passing example test. Validate configuration
+  when it reads environment variables and document the variable names. The
+  default Next.js `web/` app organizes code in `app/`, `components/`,
+  `services/`, `lib/`, and `tests/`. It uses a Zod env schema, `.env.example`,
+  and an `/api/health` route. If it uses Prisma, include the schema and initial
+  migration plumbing.
+- For the default user-facing layout, `marketing/` has a home route, brand
+  tokens from `docs/BRAND.md` and a CTA to the app. An Expo `app/` boots to a
+  screen that uses the app's API.
+- For projects with a UI, implement the design baseline from
+  `docs/design/RESOURCES.md`. The default web loader covers initial load,
+  route transitions, and Suspense with a reduced-motion fallback. Record
+  approved overrides in `RESOURCES.md`. Public Next.js surfaces add a
+  1200×630 `opengraph-image.tsx` using brand tokens and absolute metadata URLs.
+  Update the **Custom app loader** row in STATUS where applicable.
+- Provision and verify secrets through the project's chosen provider. For
+  Passworder, follow the [secrets playbook](../../knowledge/stack/secrets-passworder.md)
+  for the manifest, local env file, and synchronization with configured
+  targets. Record any required access or secrets that still block a target
+  in STATUS.
+- The applicable install, lint, typecheck, test, and build commands pass
+  locally and the project's CI runs them. For Pipeline by Alex, use
+  `../../templates/pba.yml` with the real components, repository checks,
+  test environment, targets, and per-branch chains. The thin caller is
+  `../../templates/ci-caller.yml`. Inspect the plan with `pba plan` for the
+  project's PR and push refs. Each Vercel project managed by PBA has
+  `vercel.json` `"git": {"deploymentEnabled": false}`. Enable deploy targets
+  as their secrets become available.
+- `CLAUDE.md` documents the workspace layout and conventions. Next.js
+  workspaces keep their generated `AGENTS.md` block committed and imported
+  from `CLAUDE.md` with `@AGENTS.md`.
 - `docs/adr/scaffold.md` records the topology and what it ruled out, the
   branch model, any stack pick that diverged from the defaults, and anything
   skipped as `O`-entries, with a one-line pointer in `docs/DECISIONS.md`.
 - STATUS shows **Dev → Scaffold** checked with a log line (branch, commit,
-  workspaces), `## Next action` is `/dev-auth`, and the work is pushed to
-  `staging` (no PR).
+  workspaces), `## Next action` is `/dev-auth`, and the work is pushed to the
+  project's working branch.
 
 ## Decisions (and why)
 
@@ -85,15 +86,15 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   (mobile shipping independently of web, sockets, queues, long jobs that fit
   Fly better than Vercel functions). Why: one deployable is simpler, and
   splitting later is additive.
-- **`main` is production, `staging` is the working line.** The initial commit
-  establishes `main`; everything after happens on `staging` (or the branch
-  `dev-goal` passed). Why: production only ever receives a reviewed promotion.
+- **Default branch model.** The initial commit establishes `main` for
+  production. Development happens on `staging` or the working branch passed
+  to `dev-goal`. Production moves through reviewed promotions.
 - **Default stack** unless the guide decides otherwise: TypeScript pinned to
   6.0.x (`typescript@~6.0`), Next.js 16 with Cache Components per
   `../../knowledge/stack/nextjs.md`, Expo SDK 58, Zod at boundaries, thin
   handlers over `services/`, Prisma ORM 7 pinned per
-  `../../knowledge/stack/prisma.md`, Jest and Playwright, ESLint 10 flat
-  config, Stripe, Resend, Sentry, auth per
+  `../../knowledge/stack/prisma.md`, Jest and Playwright, flat ESLint config
+  at a version supported by each framework, Stripe, Resend, Sentry, auth per
   `../../knowledge/stack/auth-decision.md`, pnpm workspaces, Node 24 LTS
   (`"engines": { "node": "24.x" }` exactly, not an open range, plus `.nvmrc`;
   `app/eas.json` gets a `base` build profile that `development`, `preview`
@@ -103,16 +104,15 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   longer deploys Node 20 and resolves an open range to its newest Node; EAS
   `sdk-58` images default to Node 22 and take only an exact version; ESLint
   10 ignores `.eslintrc.*`.
-- **Pipeline by Alex owns CI and deploy;** edit `pba.yml`, never generated
-  workflow YAML. Why: one pipeline across apps, and Vercel's own git deploys
-  would bypass the gated chain.
+- **Pipeline by Alex is the default pipeline.** Configure its jobs and
+  deployment chains in `pba.yml`. Disable Vercel's Git deploys for targets
+  managed by the pipeline so they go through the same gates.
 
 ## Hard rules
 
 The hard rules in `docs/DECISIONS.md` apply. For the scaffold in particular:
 
-- Never commit dev work to `main`; it only receives promotions from `staging`.
-- Secret values are never read, printed or pasted by an agent; `.env*` stays
-  gitignored.
+- Work on the project's approved development branch.
+- Secret values are never read, printed or pasted by an agent. Keep local
+  dotenv files ignored and commit a names-only `.env.example`.
 - No feature data models or feature UI: only the baseline.
-- No hand-rolled `.github/workflows/*` beyond the thin caller.
