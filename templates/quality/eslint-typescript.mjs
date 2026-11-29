@@ -1,4 +1,4 @@
-export default {
+const typescriptChecks = {
   name: "devbyalex/typescript",
   files: ["**/*.{ts,tsx}"],
   linterOptions: {
@@ -19,3 +19,5 @@ export default {
     "prefer-const": "error",
   },
 };
+
+export default typescriptChecks;
