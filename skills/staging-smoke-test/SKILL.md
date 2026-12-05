@@ -79,9 +79,10 @@ the operator's job.
   7. **One block per integration actually shipped**, proving it lands in the
      staging or test project, never live: payments in test mode end to end
      (webhook fires, order marked paid in the staging DB); email and SMS from
-     staging's sender with every link pointing at staging; error reports
-     tagged with the staging release; then analytics, search, AI, storage,
-     auth provider, flags (prod unaffected), push (staging bundle), CDN.
+     staging's sender, passing SPF, DKIM and DMARC, with every link pointing at
+     staging; error reports tagged with the staging release; then analytics,
+     search, AI, storage, auth provider, flags (prod unaffected), push (staging
+     bundle), CDN.
   8. **Webhooks:** outbound signed to staging's receiver; inbound sent from
      the provider's staging dashboard returns 2xx with its side effect
      visible, and a bad signature is rejected.

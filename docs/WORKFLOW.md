@@ -176,8 +176,8 @@ It reads engineering practices and stack guides from the **vendored `knowledge/`
 (copied into `<app>/.claude/knowledge/` by `install.sh`; skills read it directly
 at `../../knowledge/...`, the same idiom as `../../templates/`):
 `knowledge/practices/<key>.yaml`: `project-kickoff` (spec), `auth`,
-`data-modeling`, `payments`, `testing`, `code-review`, `launch-readiness`,
-`uiux`, plus `knowledge/stack/*.md` and `knowledge/checklists/*.md`.
+`data-modeling`, `payments`, `testing`, `uiux`, plus `knowledge/stack/*.md`
+and `knowledge/checklists/*.md`.
 The project's CI, linters, compiler options and tests enforce repeatable
 requirements. [Engineering practices](../knowledge/practices/README.md)
 explains how to adopt DBA's checks. The project records feature choices in

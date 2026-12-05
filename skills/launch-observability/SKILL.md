@@ -38,8 +38,9 @@ wiring: validate and complete it rather than duplicating it.
 - **Health and uptime**: a health endpoint checks the database and returns
   version and commit, and an external uptime ping watches it on staging and
   production.
-- **Alerts** for errors over a threshold and for uptime failures reach Alex by
-  email or the channel the spec names.
+- **Alerts** for errors over a threshold, uptime failures and spend on each
+  paid API (LLM, SMS, email) past its budget reach Alex by email or the
+  channel the spec names; a provider that offers a hard spend cap has one set.
 - Config goes through the Zod env schema with new vars in `.env.example`; keys
   and DSNs flow through passworder (`request_secret` with an obtain hint, then
   `sync_secrets`; `../../knowledge/stack/secrets-passworder.md`).
