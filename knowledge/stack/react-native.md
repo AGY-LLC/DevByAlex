@@ -3,7 +3,7 @@ id: stack-react-native
 title: "React Native"
 summary: "Default for mobile: Expo (SDK 58, New Architecture only) under app/ in the monorepo, consuming web/'s API."
 tags: ["stack", "react-native"]
-updated: 2026-12-01
+updated: 2026-12-05
 ---
 # React Native
 
@@ -12,7 +12,7 @@ updated: 2026-12-01
 ## Version (Expo SDK 58, React Native 0.88)
 
 - Target the current Expo SDK. The legacy architecture is gone (SDK 55+ is New Architecture only), so pick libraries that support it.
-- From April 2027 App Store uploads need the iOS 27 SDK, and iOS 27 requires the UIKit scene-based life cycle, which Expo SDK 58 adopts: move each iOS app to SDK 58 well before then, and if it customizes `AppDelegate.swift`, follow Expo's scene life cycle migration guide. Why: after the deadline App Store Connect refuses builds made with an older SDK, so an app left behind can't upload a new build.
+- From April 2027 App Store uploads need the iOS 27 SDK, and an app built with it must use the UIKit scene life cycle, which Expo SDK 58 adopts: move each iOS app to SDK 58 well before then, and if it customizes `AppDelegate.swift`, follow Expo's scene life cycle migration guide. Why: older-SDK builds can't be uploaded after the deadline.
 - Expo Go runs only the latest SDK and is a learning tool: develop and test on **development builds** (`expo-dev-client`).
 - Expo Router no longer depends on React Navigation (SDK 56+): don't import `@react-navigation/*` in a Router app; migrate with `npx expo-codemod sdk-56-expo-router-react-navigation-replace <src>`.
 - SDK 58 turns on strict TypeScript types and Android R8 by default: fix the type errors and check release builds for stripped code and fix it with keep rules (`expo-build-properties` `android.extraProguardRules`), don't switch either off.
