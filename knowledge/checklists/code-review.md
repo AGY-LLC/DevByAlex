@@ -56,4 +56,4 @@ Emit findings as a queue another pass can work through. Order by severity, then 
 
 Confirmed criticals first. A plausible-but-unproven finding is labeled `hypothesis`, not asserted as fact.
 
-*See also: [Security Basics](./security-basics.md) | [Lessons Learned](../lessons-learned.md)*
+*See also: [Security Basics](./security-basics.md)*
