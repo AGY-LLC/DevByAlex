@@ -72,7 +72,10 @@ screenshot, assess:
   sit comfortably next to the recorded real-world references (palette
   temperament, type register, texture, radius/shadow, density)? Generic
   "modern SaaS" output where the design doc commits to something specific is a
-  finding.
+  finding, and so is each broken Style rule. When a screen still reads off,
+  name the first difference in this order: largest type's size and weight,
+  line height and tracking, ink levels, hairlines and radii, spacing, states
+  and timing.
 - **Wireframe/spec alignment**: structure, hierarchy, copy, and the states
   (empty/loading/error/populated) match intent. A missing state screenshot is
   itself a finding unless recorded `[manual]`.
