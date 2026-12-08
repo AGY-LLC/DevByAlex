@@ -6,7 +6,7 @@ _meta:
   sensitivity: internal
   read_scope: brain.read
   tags: [practice, engineering, payments, stripe, billing, init, feature, review]
-  updated: 2026-11-20
+  updated: 2026-12-08
 
 practice:
   id: payments
@@ -21,14 +21,13 @@ practice:
 
   inputs_to_gather_first:
     - The pricing model, one-time, subscription tiers, metered usage, trial? What are the tiers and what gates each?
-    - Platforms, web only, or also iOS/Play (which forces RevenueCat / StoreKit, not raw Stripe)?
     - What entitlement each plan unlocks in the app (the thing the paywall actually gates).
 
   methodology:
     - Subscription state is owned by webhooks, not by the post-checkout redirect. The redirect is a UX convenience; the source of truth is the webhook event.
     - Make every webhook handler idempotent and verify the signature using the raw request body (not the parsed JSON).
     - Store the minimum on your side, customer id, subscription id, plan, status enum, current-period-end, and treat Stripe as the source of truth for the rest.
-    - On mobile (iOS/Play) you cannot use raw Stripe for in-app purchases; route through RevenueCat → StoreKit/Play Billing and reconcile entitlements server-side.
+    - On mobile (iOS/Play) you cannot use raw Stripe for in-app purchases; route through RevenueCat → StoreKit/Play Billing and reconcile entitlements server-side. Expo on CocoaPods installs `react-native-purchases` and `react-native-purchases-ui` @^11.0.0 until a DECISIONS.md move to SPM; why: RevenueCat's newest SDK needs SPM, which Expo only previews.
     - Gate features off the stored `status`/plan, refreshed by webhooks, never off a client claim.
 
   questions:
