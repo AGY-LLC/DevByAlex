@@ -3,7 +3,7 @@ id: checklists-payments-setup
 title: "Payments Setup Checklist"
 summary: "Every time I set up Stripe. Designed to prevent the mistakes I've already made."
 tags: ["checklists", "payments-setup"]
-updated: 2026-05-28
+updated: 2026-12-08
 ---
 # Payments Setup Checklist
 
@@ -60,7 +60,7 @@ Every time I set up Stripe. Designed to prevent the mistakes I've already made.
 - [ ] `stripeCustomerId` stored in your DB at account creation
 - [ ] Checkout Session creation endpoint implemented
 - [ ] Webhook endpoint implemented
-- [ ] **Webhook signature verification with raw request body** (this is where most webhook bugs come from)
+- [ ] **Webhook signature verification with raw request body** (`req.text()` in a Next.js route handler; most webhook bugs start here)
 - [ ] Webhook handler is idempotent (handles duplicate/retried events without double-applying)
 - [ ] Subscription status updated on relevant webhook events
 - [ ] Customer Portal session endpoint implemented (if self-service billing)
@@ -97,16 +97,4 @@ Every time I set up Stripe. Designed to prevent the mistakes I've already made.
 
 ---
 
-## Common mistakes (from real experience)
-
-| Mistake | Fix |
-|---------|-----|
-| Treating success redirect as payment confirmation | Use webhook `checkout.session.completed` instead |
-| Parsing request body as JSON before signature verification | Use raw body (`req.text()` in Next.js App Router) |
-| Not handling idempotency | Check if event already processed before applying changes |
-| Creating Stripe Customer at payment time | Create at account creation, store ID |
-| Only handling `checkout.session.completed` | Also handle subscription lifecycle events |
-
----
-
-*See also: [Stripe Integration](../integrations/stripe.md)*
+*See also: [Stripe](../stack/stripe.md)*
