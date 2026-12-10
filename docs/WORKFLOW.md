@@ -172,17 +172,16 @@ The supporting skills (`scout`, `fix-errors`, `issue-checker`,
   (`uiux-audit` is the fallback for the screen sweep if `uiux-redesign` isn't
   present.)
 
-And it reads Alex's encoded conventions from the **vendored `knowledge/`**
+It reads engineering practices and stack guides from the **vendored `knowledge/`**
 (copied into `<app>/.claude/knowledge/` by `install.sh`; skills read it directly
 at `../../knowledge/...`, the same idiom as `../../templates/`):
 `knowledge/practices/<key>.yaml`: `project-kickoff` (spec), `auth`,
-`data-modeling`, `payments`, `testing`, `code-review`, `launch-readiness`,
-`uiux`, plus `knowledge/stack/*.md` and `knowledge/checklists/*.md`. Best
-practices are read from these files, not fetched from a brain; decisions are
-recorded in the repo: feature-scoped ones in `docs/adr/` (the governing
-per-feature records), project-wide ones in `docs/DECISIONS.md` (with the
-project Goal and Hard rules). A committed checkout is fully self-sufficient: no MCP
-token or network brain.
+`data-modeling`, `payments`, `testing`, `uiux`, plus `knowledge/stack/*.md`
+and `knowledge/checklists/*.md`.
+The project's CI, linters, compiler options and tests enforce repeatable
+requirements. [Engineering practices](../knowledge/practices/README.md)
+explains how to adopt DBA's checks. The project records feature choices in
+`docs/adr/` and project-wide choices in `docs/DECISIONS.md`.
 
 ## The control file: `docs/STATUS.md`
 

@@ -49,12 +49,10 @@ and the orchestrator knows exactly what you built and decided.
 - **The card sets the goal and the ADR the decisions; data shape, routes and
   components are yours.** Why: the builder is closest to the code, and the
   record keeps the choice reviewable.
-- **Alex's conventions:** TypeScript `strict`, `unknown` and narrowing over
-  `any`, types inferred from Zod, Zod at every boundary (inputs, forms,
-  webhooks, env), thin route handlers over `services/`, Prisma with `select`
-  and transactions for multi-step writes (read the migration SQL), `const` by
-  default, comments for the *why*, a real logger instead of `console.log`.
-  Why: one shape across apps keeps them reviewable and safe.
+- **Project conventions:** use the approved stack and run the project's
+  compiler, lint and test commands. Consult the relevant
+  [stack guides](../knowledge/stack/) for patterns such as validation at
+  boundaries, thin handlers, and transactional writes.
 - **Show, don't tell:** spec, ADR and decision-log content never appears as UI
   copy; a section that seems to need explaining is restructured. Why: users
   learn from layout and labels, and the critic fails decision-leakage text.
@@ -76,4 +74,4 @@ The hard rules in `docs/DECISIONS.md` apply, plus:
 - Stay within the feature's scope; out-of-scope ideas are noted, not built.
 - Never fabricate alignment: a contradiction between card, guide and code is
   reported, not papered over.
-- Never commit secrets; `.env*` stays gitignored.
+- Keep secret values out of source control and keep local dotenv files ignored.

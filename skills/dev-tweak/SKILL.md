@@ -55,7 +55,7 @@ blockers. The TWEAKS entry notes where it went.
 - Changed copy passed a `prose-check`-standard pass (no AI tells, no decision
   leakage into UI copy).
 - Anything visual was screenshotted (key states, light and dark where
-  supported) under `docs/visual-qa/<run-date>/` and passed `design-critic`
+  supported) under `verification-artifacts/visual-qa/<revision>/` and passed `design-critic`
   with `docs/DESIGN.md` and the universal design rules; `CRIT-xxx` findings
   went through `fix-errors` and were re-captured until it passed.
 - A changed screen structure or state set is updated in the screen inventory

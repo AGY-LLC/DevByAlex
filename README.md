@@ -74,17 +74,25 @@ the whole workflow with no MCP token or network brain.
 install.sh                   provision skills+agents+templates+knowledge into <app>/.claude; --update / --update-all re-vendor an onboarded app to the latest (version-stamped)
 skills/                      all 36 skills, the workflow stages (init-ai, plan-*, dev-*, launch-*, live-*) and the supporting skills they call (scout, fix-errors, seo-audit, marketer-*, …), full committed copies, no external brain
 agents/                      the 7 specialist agents the feature loop deploys, each carrying its model tier (incl. explorer: the fast-tier evidence collector, and design-critic: vets screenshots of every design change before it counts as done)
-knowledge/                   the vendored best-practice brain the skills read (practices/*.yaml, stack/*.md, checklists/*.md, workflow/model-routing.md, the model routing + verification policy the orchestrators route by, design/design-styles.md, the 50-style vocabulary /plan-design picks from, and design/universal-design-rules.md, the 31 style-independent rules every screen holds)
-templates/                   the docs/ files init-ai stamps into a target repo (STATUS, BUGS, TWEAKS, TODO, FEEDBACK, SPEC, DECISIONS, adr/, …) and the app-owned `.claude/skills/verify` pre-commit check, plus the media toolkit's media.config.json and MEDIA_HANDLING.md starting points
+knowledge/                   written engineering practices, stack guides, checklists, workflow playbooks, and design references
+templates/                   project docs, the PBA pipeline, TypeScript and ESLint presets, the local /verify skill, and media starter files
 tools/media/                 opt-in media toolkit (`./install.sh <app> --with-media` -> <app>/tools/media): project media in one private, shared S3 bucket, verified + resumable transfers, run manifests, approval-gated exports, render integration, CloudFormation for the bucket and per-project roles. See tools/media/README.md
 docs/WORKFLOW.md             the full architecture and invariants
 docs/AUTH-PORTFOLIO.md       audited account/auth posture across registered DBA apps, with each app's governing ADR and review gaps
 docs/LIVE-SYNC.md            the fully-vendored skill model (everything committed, nothing served live) + the --update pipeline
-IMPLEMENT.md                 the original brief this implements
 ```
 
 See **[docs/WORKFLOW.md](docs/WORKFLOW.md)** for the stage map, every skill and
 agent, the existing skills it reuses, and the invariants that make autonomy safe.
+
+## Engineering practices
+
+Projects keep their checks in app-owned CI, lint and compiler configuration.
+The PBA scaffold checks tracked verification output and local dotenv files.
+Projects that choose TypeScript can copy the TypeScript and ESLint presets
+with `./install.sh <app-path> --with-typescript-checks`. Use the written
+workflows and stack guides to choose and adapt those checks.
+See [Engineering practices](knowledge/practices/README.md).
 
 ## How it stays safe to automate
 

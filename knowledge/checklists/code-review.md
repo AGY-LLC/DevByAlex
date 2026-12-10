@@ -3,7 +3,7 @@ id: checklists-code-review
 title: "Code Review Methodology"
 summary: "How I review code: assume defects until proven otherwise, trace untrusted data to dangerous sinks, and work a structured per-diff checklist across security, logic, contracts, reliability, and maintainability. The review-side companion to the build-side checklists."
 tags: ["checklists", "code-review", "review", "security"]
-updated: 2026-05-30
+updated: 2026-12-05
 ---
 # Code Review Methodology
 
@@ -56,4 +56,4 @@ Emit findings as a queue another pass can work through. Order by severity, then 
 
 Confirmed criticals first. A plausible-but-unproven finding is labeled `hypothesis`, not asserted as fact.
 
-*See also: [Security Basics](./security-basics.md) | [Production Readiness](./production-readiness.md) | [Lessons Learned](../lessons-learned.md)*
+*See also: [Security Basics](./security-basics.md)*

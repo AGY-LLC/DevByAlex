@@ -33,7 +33,7 @@ defaults to both.
   flows under `.maestro/` (minimal navigation flows written if none exist) on
   one fixed current device profile per platform, with seed accounts. States the
   UI can't reach are `[manual]`. Screenshots are named
-  `<platform>-<screen>-<state>` under `docs/visual-qa/<run-date>/` by platform.
+  `<platform>-<screen>-<state>` under `verification-artifacts/visual-qa/<revision>/` by platform.
   A platform whose tooling is missing is skipped with the reason recorded.
 - `design-critic` (`agents/design-critic.md`, or `general-purpose` with that
   brief) reviewed every screenshot against its wireframe, `docs/DESIGN.md`,
@@ -45,17 +45,19 @@ defaults to both.
   feel (navigation, back and swipe-back, hit targets, Dynamic Type and font
   scaling), iOS and Android parity bugs, and clear AI-UI tells (depth is
   `uiux-audit`'s).
-- `docs/visual-qa/<run-date>/FINDINGS.md` lists each finding as `VIS-xxx` with
-  severity (`blocker`, `high`, `medium`, `low`), screenshot path, platforms,
-  likely source file, and what's wrong versus what right looks like.
+- Capture files are uploaded to CI or shared verification storage for the
+  exact revision. The pull request or existing issue links that run and lists
+  each `VIS-xxx` finding with severity, screenshot name, affected platforms,
+  likely source file, and expected and observed behavior. Record evidence as
+  pending while captures are only available locally.
 - `fix-errors` drove the queue to zero (`issue-checker` first on findings that
   are ambiguous from the screenshot), and the affected screens were
   re-captured and match intent, or remaining items are STATUS blockers with
   reasons.
-- STATUS: **Launch → Visual QA passed (iOS + Android)** is checked only when
-  the queue is clean; a per-feature run notes the pass on that feature's row
-  instead. A log line is added and `## Next action` is `/fix-errors` while
-  findings remain.
+- STATUS: **Launch → Visual QA passed (iOS + Android)** is checked when the
+  queue is clean and the evidence is shared. A per-feature run records that
+  result on its feature row. Add a log line and set `## Next action` to
+  `/fix-errors` while findings remain.
 
 ## Decisions (and why)
 

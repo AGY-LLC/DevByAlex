@@ -41,14 +41,14 @@ clearly doesn't exist.
     copy in the repo (`store/ios/`, `store/android/`) claims only shipped
     features and fits the rating; with none in the repo it is a manual item.
   - *2.5 Software requirements:* built with Xcode 26 and the iOS 26 SDK
-    (required since 2026-04-28; check the EAS image or CI Xcode);
-    `PrivacyInfo.xcprivacy` in the app target and for each bundled SDK on
-    Apple's list (absent is a Blocker); required-reason APIs declared
-    (UserDefaults, file timestamps, disk space, boot time, active keyboard);
-    tracking domains listed when an SDK tracks; no remote code that changes
-    the app's purpose (`eval`, feature-changing bundle updates, dynamic native
-    loading); public APIs only; 2.5.14 consent and a visible indicator when
-    recording camera, mic or screen.
+    (required since 2026-04-28, the iOS 27 SDK from April 2027; check the EAS
+    image or CI Xcode); `PrivacyInfo.xcprivacy` in the app target and for each
+    bundled SDK on Apple's list (absent is a Blocker); required-reason APIs
+    declared (UserDefaults, file timestamps, disk space, boot time, active
+    keyboard); tracking domains listed when an SDK tracks; no remote code that
+    changes the app's purpose (`eval`, feature-changing bundle updates, dynamic
+    native loading); public APIs only; 2.5.14 consent and a visible indicator
+    when recording camera, mic or screen.
   - *3.1.1 Payments:* digital unlocks use Apple IAP on iOS and Play Billing on
     Android. A Stripe or web checkout reachable from the iOS app, or unlocking
     by license key, QR or crypto, is a Blocker.

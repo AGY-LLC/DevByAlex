@@ -31,6 +31,7 @@
 #   ./install.sh <app-path> --uninstall # remove only the DevByAlex-managed files from <app>/.claude
 #   ./install.sh <app-path> --with-media  # also vendor the media toolkit into <app>/tools/media
 #                                         # (opt-in; remembered in the stamp, so --update keeps it in sync)
+#   ./install.sh <app-path> --with-typescript-checks # copy app-owned TypeScript and ESLint presets
 #
 # UPDATES (skills stay local/committed; updates are a manual command). Each
 # install stamps <app>/.claude/.devbyalex.json (this repo's version + git ref)
@@ -47,9 +48,11 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET=""
 MODE="copy"
 WITH_MEDIA="no"
+WITH_TYPESCRIPT_CHECKS="no"
 for arg in "$@"; do
   case "$arg" in
     --with-media) WITH_MEDIA="yes" ;;
+    --with-typescript-checks) WITH_TYPESCRIPT_CHECKS="yes" ;;
     --symlink)    MODE="link" ;;
     --copy)       MODE="copy" ;;
     --update)     MODE="update" ;;
@@ -59,6 +62,11 @@ for arg in "$@"; do
     *  ) if [ -z "$TARGET" ]; then TARGET="$arg"; else echo "unexpected arg: $arg" >&2; exit 1; fi ;;
   esac
 done
+
+if [ "$WITH_TYPESCRIPT_CHECKS" = "yes" ] && { [ "$MODE" = "uninstall" ] || [ "$MODE" = "update-all" ]; }; then
+  echo "--with-typescript-checks requires a single app install or update." >&2
+  exit 1
+fi
 
 # Registry of onboarded apps (absolute paths, one per line), used by --update-all.
 # Gitignored: it's a local operator convenience, not repo state.
@@ -89,6 +97,7 @@ fi
 
 if [ -z "$TARGET" ]; then
   echo "usage: ./install.sh <app-path> [--symlink|--update|--uninstall]" >&2
+  echo "       ./install.sh <app-path> --with-typescript-checks" >&2
   echo "       ./install.sh --update-all" >&2
   echo "  installs the DevByAlex workflow into <app>/.claude (project scope)." >&2
   exit 1
@@ -118,6 +127,23 @@ if [ "$MODE" = "update" ]; then
     *" media "*) WITH_MEDIA="yes" ;;
   esac
   IS_UPDATE="yes"; MODE="copy"
+fi
+
+if [ "$WITH_TYPESCRIPT_CHECKS" = "yes" ]; then
+  CHECKS_DST="$TARGET_DIR/config/devbyalex"
+  if [ -L "$TARGET_DIR/config" ] || [ -L "$CHECKS_DST" ]; then
+    echo "TypeScript checks need a regular directory at $CHECKS_DST." >&2
+    exit 1
+  fi
+  mkdir -p "$CHECKS_DST"
+  for check in eslint-typescript.mjs tsconfig.strict.json; do
+    if [ -e "$CHECKS_DST/$check" ] || [ -L "$CHECKS_DST/$check" ]; then
+      echo "kept    config/devbyalex/$check"
+    else
+      cp "$REPO_DIR/templates/quality/$check" "$CHECKS_DST/$check"
+      echo "copied  config/devbyalex/$check"
+    fi
+  done
 fi
 
 if [ "$MODE" != "uninstall" ]; then
@@ -203,6 +229,25 @@ place_one "$REPO_DIR/templates" "$CLAUDE_DIR"
 # as templates: skills reference ../../knowledge/, which resolves to <repo>/knowledge
 # here and <app>/.claude/knowledge in a provisioned app.
 place_one "$REPO_DIR/knowledge" "$CLAUDE_DIR"
+
+if [ "$MODE" != "uninstall" ]; then
+  ARTIFACT_IGNORE="$TARGET_DIR/.gitignore"
+  if [ -L "$ARTIFACT_IGNORE" ]; then
+    ARTIFACT_IGNORE=""
+    if prefix="$(git -C "$TARGET_DIR" rev-parse --show-prefix 2>/dev/null)" && [ -z "$prefix" ]; then
+      ARTIFACT_IGNORE="$(git -C "$TARGET_DIR" rev-parse --path-format=absolute --git-path info/exclude)"
+    fi
+    if [ -z "$ARTIFACT_IGNORE" ] || [ -L "$ARTIFACT_IGNORE" ]; then
+      echo "Git skips symlinked .gitignore files. Use a regular .gitignore with /verification-artifacts/." >&2
+      ARTIFACT_IGNORE=""
+    else
+      mkdir -p "$(dirname "$ARTIFACT_IGNORE")"
+    fi
+  fi
+  if [ -n "$ARTIFACT_IGNORE" ] && ! grep -Fxq '/verification-artifacts/' "$ARTIFACT_IGNORE" 2>/dev/null; then
+    printf '\n/verification-artifacts/\n' >> "$ARTIFACT_IGNORE"
+  fi
+fi
 
 # tools/media is the opt-in media toolkit (S3 filing, verified transfers, run
 # manifests, render integration). It is a runnable package, so it lands in the
