@@ -70,6 +70,9 @@ gates:
     dir: web
   verification-artifacts:
     type: command
+    # Optional after the repository and workflow have access to the pool.
+    # Gate overrides require a PBA revision with per-gate runner support.
+    # runner: [self-hosted, Linux, X64, pba-ci]
     setup: none
     install: false
     run: |

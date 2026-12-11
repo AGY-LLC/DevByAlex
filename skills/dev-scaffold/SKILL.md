@@ -58,6 +58,13 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   project's PR and push refs. Each Vercel project managed by PBA has
   `vercel.json` `"git": {"deploymentEnabled": false}`. Enable deploy targets
   as their secrets become available.
+  For a project approved to use a shared self-hosted runner pool, start with
+  an opt-in CI pilot. Set `runner: [self-hosted, Linux, X64, pba-ci]` on
+  the component or gate being measured. Pin a PBA revision that supports
+  the selected check in both the caller's `uses` and `with.pba_ref`. Run
+  the same checks on both runner types and compare the required CI check's
+  elapsed time and hosted minutes. For required CI, verify hosted fallback
+  when the pool is unavailable. See the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md).
 - `CLAUDE.md` documents the workspace layout and conventions. Next.js
   workspaces keep their generated `AGENTS.md` block committed and imported
   from `CLAUDE.md` with `@AGENTS.md`.

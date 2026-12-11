@@ -3,8 +3,9 @@
 # runtime. To change what runs, edit pba.yml, NOT this file.
 # Reference: AGY-LLC/pipelinebyalex docs/usage.md.
 #
-# Install: write this to .github/workflows/ci.yml. The interpreter is pinned at
-# @v1 (a mutable major tag); pin a full SHA for zero blast radius if needed.
+# Install this file at .github/workflows/ci.yml. The workflow and interpreter
+# default to v1. For an immutable release, set the same full commit SHA in
+# jobs.ci.uses and jobs.ci.with.pba_ref. Choose runner overrides in pba.yml.
 name: CI
 
 on:
