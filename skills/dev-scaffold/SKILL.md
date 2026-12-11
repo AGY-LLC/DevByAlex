@@ -63,8 +63,13 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   the component or gate being measured. Pin a PBA revision that supports
   the selected check in both the caller's `uses` and `with.pba_ref`. Run
   the same checks on both runner types and compare the required CI check's
-  elapsed time and hosted minutes. For required CI, verify hosted fallback
-  when the pool is unavailable. See the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md).
+  elapsed time and hosted minutes.
+  For CI with deployment in a separate job, opt into the PBA workflow
+  `ci-with-runner-fallback.yml`. Follow the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md#automatic-github-hosted-fallback)
+  for the bot dispatch entry and keep both workflow pins on the same revision.
+  Use the fallback for ordinary checks that have no deployment environment
+  or database service. Verify the laptop and hosted fallback against the same
+  CI commit before enabling the pool for a required check.
 - `CLAUDE.md` documents the workspace layout and conventions. Next.js
   workspaces keep their generated `AGENTS.md` block committed and imported
   from `CLAUDE.md` with `@AGENTS.md`.
