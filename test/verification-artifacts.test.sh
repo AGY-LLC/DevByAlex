@@ -16,6 +16,7 @@ bash "$scratch/devbyalex/install.sh" "$scratch/app" > /dev/null
 bash "$scratch/devbyalex/install.sh" "$scratch/app" --update > /dev/null
 
 cd "$scratch/app"
+test -f .claude/templates/ci-laptop-caller.yml
 grep -Fxq 'node_modules/' .gitignore
 test "$(grep -Fxc '/verification-artifacts/' .gitignore)" -eq 1
 git check-ignore -q -- verification-artifacts/revision/trace.zip

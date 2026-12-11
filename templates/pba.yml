@@ -70,9 +70,6 @@ gates:
     dir: web
   verification-artifacts:
     type: command
-    # Optional after the repository and workflow have access to the pool.
-    # Gate overrides require a PBA revision with per-gate runner support.
-    # runner: [self-hosted, Linux, X64, pba-ci]
     setup: none
     install: false
     run: |
@@ -97,6 +94,10 @@ gates:
 ci:
   push: [main, staging]
   pull_request: [main, staging]
+  # For an approved private repository using templates/ci-laptop-caller.yml.
+  # Keep the normal runner on each selected gate or component for fallback.
+  # laptop_pool:
+  #   gates: [verification-artifacts]
 
 # ── deploy targets (defined once, referenced per branch) ────────────────────
 # Two Vercel projects (one per surface) + Prisma migrations for web/. Turn OFF

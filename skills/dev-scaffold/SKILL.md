@@ -58,18 +58,21 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   project's PR and push refs. Each Vercel project managed by PBA has
   `vercel.json` `"git": {"deploymentEnabled": false}`. Enable deploy targets
   as their secrets become available.
-  For a project approved to use a shared self-hosted runner pool, start with
-  an opt-in CI pilot. Set `runner: [self-hosted, Linux, X64, pba-ci]` on
-  the component or gate being measured. Pin a PBA revision that supports
-  the selected check in both the caller's `uses` and `with.pba_ref`. Run
-  the same checks on both runner types and compare the required CI check's
-  elapsed time and hosted minutes.
-  For CI with deployment in a separate job, opt into the PBA workflow
-  `ci-with-runner-fallback.yml`. Follow the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md#automatic-github-hosted-fallback)
-  for the bot dispatch entry and keep both workflow pins on the same revision.
-  Use the fallback for ordinary checks that have no deployment environment
-  or database service. Verify the laptop and hosted fallback against the same
-  CI commit before enabling the pool for a required check.
+  Approved private repositories can pilot pull request checks using
+  `../../templates/ci-laptop-caller.yml` as `.github/workflows/ci.yml`.
+  Replace each `{{PBA_SHA}}` with the same reviewed PBA commit and allow that
+  reusable `pipeline.yml` revision on the runner group. Register the dispatch
+  input on the default branch before testing the laptop path.
+  Select portable jobs under `ci.laptop_pool.gates` or `components` in
+  `pba.yml`. Keep them on their configured Ubuntu runners for ordinary CI
+  and fallback. Choose jobs without a deployment environment, database service,
+  or dependency on the event payload. The caller runs release pushes and
+  fork pull requests on GitHub.
+  If selected checks need to queue, set `laptop_slots` to the number of
+  runners required at pickup. Use `ci.laptop_pool.runner_labels` to reserve a
+  slot for a longer check. Follow the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md#automatic-github-hosted-fallback).
+  Compare CI time and estimated hosted cost for the same revision with the
+  laptop available and with hosted fallback before enabling a required check.
 - `CLAUDE.md` documents the workspace layout and conventions. Next.js
   workspaces keep their generated `AGENTS.md` block committed and imported
   from `CLAUDE.md` with `@AGENTS.md`.

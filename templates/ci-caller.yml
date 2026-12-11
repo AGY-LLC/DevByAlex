@@ -5,9 +5,9 @@
 #
 # Install this file at .github/workflows/ci.yml. The workflow and interpreter
 # default to v1. For an immutable release, set the same full commit SHA in
-# jobs.ci.uses and jobs.ci.with.pba_ref. Choose runner overrides in pba.yml.
-# Repositories that deploy separately can follow the PBA runner guide's
-# automatic GitHub-hosted fallback setup.
+# jobs.ci.uses and jobs.ci.with.pba_ref.
+# Approved private repositories can use ci-laptop-caller.yml for pull request
+# checks on a shared runner with automatic GitHub-hosted fallback.
 name: CI
 
 on:
