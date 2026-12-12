@@ -26,15 +26,26 @@ const source = fs.readFileSync(process.argv[3], 'utf8').replaceAll('{{PBA_SHA}}'
 const workflow = parse(source);
 assert.deepEqual(workflow.on.merge_group, { types: ['checks_requested'] });
 
-const { ci, hybrid, 'pba-pool': worker } = workflow.jobs;
+const { ci, 'hosted-pr': hosted, hybrid, 'pba-pool': worker } = workflow.jobs;
+const normalized = (job) => job.if.replace(/\s+/g, ' ');
+const pr = "github.event_name == 'pull_request'";
+const enabled = "vars.PBA_LAPTOP_ENABLED == 'true'";
+const defaultBranch = "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)";
+const headRepo = 'github.event.pull_request.head.repo.full_name';
 assert.equal(ci.if, "github.event_name == 'push' || github.event_name == 'merge_group'");
-assert.equal(hybrid.if, "github.event_name == 'pull_request'");
+assert.equal(normalized(hosted), `${pr} && (vars.PBA_LAPTOP_ENABLED != 'true' || ${headRepo} != github.repository)`);
+assert.equal(normalized(hybrid), `${pr} && ${enabled} && ${headRepo} == github.repository`);
+assert.equal(normalized(worker), "github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' && "
+  + `${enabled} && ${defaultBranch} && inputs.pba_laptop_context != ''`);
+assert.equal(hosted.name, 'ci');
 assert.equal(hybrid.name, 'ci');
 const reusable = 'AGY-LLC/PipelineByAlex/.github/workflows/';
-assert.equal(ci.uses, reusable + 'pipeline.yml@' + pin);
 assert.equal(hybrid.uses, reusable + 'ci-with-runner-fallback.yml@' + pin);
-assert.equal(worker.uses, reusable + 'pipeline.yml@' + pin);
-for (const job of [ci, hybrid, worker]) assert.equal(job.with.pba_ref, pin);
+for (const job of [ci, hosted, worker]) assert.equal(job.uses, reusable + 'pipeline.yml@' + pin);
+for (const job of [ci, hosted, hybrid, worker]) assert.equal(job.with.pba_ref, pin);
+for (const job of [hosted, hybrid, worker]) assert.equal(job.secrets, undefined);
+assert.equal(hybrid.with.dispatch_ref, '${{ github.event.repository.default_branch }}');
+assert.equal(worker.with.runner_mode, 'pool-only');
 NODE
 grep -Fxq 'node_modules/' .gitignore
 test "$(grep -Fxc '/verification-artifacts/' .gitignore)" -eq 1

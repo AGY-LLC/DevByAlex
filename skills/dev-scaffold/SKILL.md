@@ -62,7 +62,10 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   `../../templates/ci-laptop-caller.yml` as `.github/workflows/ci.yml`.
   Replace each `{{PBA_SHA}}` with the same reviewed PBA commit and allow that
   reusable `pipeline.yml` revision on the runner group. Register the dispatch
-  input on the default branch before testing the laptop path.
+  input on the default branch before testing the laptop path. The template
+  starts with hosted CI. Set the repository Actions variable
+  `PBA_LAPTOP_ENABLED` to `true` when ready to test the laptop. Set it to
+  `false` to send new PR runs directly to GitHub-hosted runners.
   Select portable jobs under `ci.laptop_pool.gates` or `components` in
   `pba.yml`. Keep them on their configured Ubuntu runners for ordinary CI
   and fallback. Choose jobs without a deployment environment, database service,
