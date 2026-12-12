@@ -3,10 +3,8 @@ _meta:
   type: doc
   title: "Best practice, Project kickoff"
   summary: Turn a vague brief into an extensive, launch-sufficient spec before any code. Read whatever exists, form a hypothesis, interview to fill the gaps, draft the spec, then deep-vet it adversarially to surface roadblocks and locked-in tradeoffs, so the spec drives the data model, routes, and AI prompts from empty repo to launch.
-  sensitivity: internal
-  read_scope: brain.read
   tags: [practice, engineering, project-kickoff, spec, init]
-  updated: 2026-11-20
+  updated: 2026-12-11
 
 practice:
   id: project-kickoff

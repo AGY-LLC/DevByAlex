@@ -3,10 +3,8 @@ _meta:
   type: doc
   title: "Best practice, Data modeling"
   summary: How to design and review a Postgres/Prisma schema, model before API, audit/lifecycle fields on everything, index for the queries you're about to write, and the migration-safety checks.
-  sensitivity: internal
-  read_scope: brain.read
   tags: [practice, engineering, data-modeling, database, prisma, init, feature, review]
-  updated: 2026-11-05
+  updated: 2026-12-11
 
 practice:
   id: data-modeling
