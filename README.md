@@ -80,7 +80,6 @@ tools/media/                 opt-in media toolkit (`./install.sh <app> --with-me
 docs/WORKFLOW.md             the full architecture and invariants
 docs/AUTH-PORTFOLIO.md       audited account/auth posture across registered DBA apps, with each app's governing ADR and review gaps
 docs/LIVE-SYNC.md            the fully-vendored skill model (everything committed, nothing served live) + the --update pipeline
-IMPLEMENT.md                 the original brief this implements
 ```
 
 See **[docs/WORKFLOW.md](docs/WORKFLOW.md)** for the stage map, every skill and

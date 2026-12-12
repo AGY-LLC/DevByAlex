@@ -3,7 +3,7 @@ id: stack-uiux
 title: "UI/UX Baseline"
 summary: "The cross-project design baseline: generic-AI-UI tells, design-system dimensions, the accessibility floor, and a contextual catalog of interaction and perceived-performance patterns selected through docs/DESIGN.md."
 tags: ["stack", "uiux", "design", "accessibility", "frontend"]
-updated: 2026-10-25
+updated: 2026-12-10
 ---
 # UI/UX Baseline
 
@@ -19,6 +19,9 @@ The biggest tell of AI-generated UI is defaulting to one "modern SaaS" aesthetic
 - **Structural**: over-reliance on an unmodified component library; everything the same elevation; no considered focal point.
 - **Copy**, corporate/templated phrasing ("streamline your workflow", "unlock your potential"); neutral-to-inert voice with no personality; **internal-decision leakage**, spec/ADR rationale or design reasoning typed into the product, a descriptive paragraph under every section header. Show, don't tell: layout, hierarchy, and labels explain a section; if it needs a preamble, restructure it.
 - **Motion**: animation that feels automated rather than designed; motion on everything; center `transform-origin` on popovers; `transition: all`; durations over ~300ms on interruptible UI.
+- **Deterministic** (pass or fail by measurement, no judgment; FoundryByAlex checks both in CI in `tests/e2e/bands.ts` and `tests/e2e/golden-paths.spec.ts`, copy them):
+  - **No stacked bands.** Read the page top to bottom at the outer 24px of each side, below any sticky bar; each side of a row reads as the median of its 24px. A row is filled when both sides contrast with the page background by at least 1.25:1, and clear when both are within 1.05:1. A band is a run of rows with no clear row in it that holds at least 24px of filled rows. Two touching fills count as two bands when the colour changes by 1.25:1 or more at once on both sides and each side of that edge holds 24px steady to within 1.1:1. Between any two bands: at least 120px of clear rows and at least one visible line of text. A frame, rule or card set in from the edges is not a band. Check light and dark, at 320 and 1440px. Fix by keeping one band and setting the other on the page as a ruled notice, merging them, or putting a real section between them; never shave the numbers.
+  - **No crowded bar.** Measure the top bar at 320, 375, 414, 768, 1024, 1152, 1280, 1360, 1440 and 1920px, on the visible letters, icons and buttons rather than their boxes. Links beside the name: at least 32px clear from the name to the first link and from the last link to the action. Links folded into a menu: at least 16px clear from the name to the next control. Always: at least 16px from the last control to the window's edge, no link label on two lines, the name never cut off with an ellipsis, and the links in the bar from 1360px up. Fix by shortening the name, dropping secondary bits of the brand group on small phones, or moving a link or the action into the menu; never tighten the gaps.
 
 Pick a direction with intent (premium editorial, calm, playful consumer, technical devtool, etc.) and commit to it. Name it as **PRIMARY × SECONDARY**, structure (one of the 12 product directions) × feeling (one of the 50 named styles), using the catalog, pairing map, and decision procedure in [`../design/design-styles.md`](../design/design-styles.md). `/plan-design` makes and records that pick in `docs/DESIGN.md` before wireframes; the primary always wins conflicts and governs usability.
 

@@ -48,7 +48,7 @@ the operator's job.
   safety, bookings, devices):
   1. **Preflight:** staging URL and visible environment badge (its absence is
      a finding), `robots.txt` disallows, build SHA matches, staging DB is not
-     prod.
+     prod, dev bypass flags (skip auth or rate limits, unlimited usage) unset.
   2. **Auth**, from `docs/features/authentication.md` (password is optional):
      for each enabled method, Create account (one account, verification
      completes, any required 13+ affirmation unchecked and signup-only, never
@@ -78,10 +78,11 @@ the operator's job.
      size limits, signed URL expiry, transforms.
   7. **One block per integration actually shipped**, proving it lands in the
      staging or test project, never live: payments in test mode end to end
-     (webhook fires, order marked paid in the staging DB); email and SMS from
-     staging's sender with every link pointing at staging; error reports
-     tagged with the staging release; then analytics, search, AI, storage,
-     auth provider, flags (prod unaffected), push (staging bundle), CDN.
+     (webhook fires, order marked paid in the staging DB); email (passing SPF,
+     DKIM and DMARC) and SMS from staging's sender with every link pointing at
+     staging; error reports tagged with the staging release; then analytics,
+     search, AI, storage, auth provider, flags (prod unaffected), push (staging
+     bundle), CDN.
   8. **Webhooks:** outbound signed to staging's receiver; inbound sent from
      the provider's staging dashboard returns 2xx with its side effect
      visible, and a bad signature is rejected.
@@ -104,7 +105,8 @@ the operator's job.
   17. **Accessibility sniff:** keyboard focus and order, landmarks and labels
       announced, 200% zoom.
   18. **Rollback readiness:** the rollback path and migration recovery are
-      known (not exercised unless asked).
+      known (not exercised unless asked); automated database backups are on
+      and a restore has been tested.
 - The user is told in one sentence where the file is and how many items it
   holds.
 
