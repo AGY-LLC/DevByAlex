@@ -1,0 +1,57 @@
+# Optional caller for a private repository approved for the shared PBA runners.
+# Install at .github/workflows/ci.yml, using one reviewed PBA SHA throughout.
+# Register this dispatch input on the default branch and allow the matching
+# pipeline.yml revision on the runner group before the first laptop attempt.
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main, staging]
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+    inputs:
+      pba_laptop_context:
+        description: Commit and event context supplied by the CI router
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'pull_request' && github.run_attempt == 1
+      && format('ci-pr-{0}', github.event.pull_request.number)
+      || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+
+jobs:
+  ci:
+    if: github.event_name == 'push' || github.event_name == 'merge_group'
+    uses: AGY-LLC/PipelineByAlex/.github/workflows/pipeline.yml@{{PBA_SHA}}
+    with:
+      pba_ref: "{{PBA_SHA}}"
+    secrets: inherit
+
+  hybrid:
+    # Preserve the required ci / verify check on pull requests.
+    name: ci
+    if: github.event_name == 'pull_request'
+    permissions:
+      actions: write
+      contents: read
+    uses: AGY-LLC/PipelineByAlex/.github/workflows/ci-with-runner-fallback.yml@{{PBA_SHA}}
+    with:
+      pba_ref: "{{PBA_SHA}}"
+      dispatch_ref: ${{ github.event.repository.default_branch }}
+
+  pba-pool:
+    if: github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' && inputs.pba_laptop_context != ''
+    uses: AGY-LLC/PipelineByAlex/.github/workflows/pipeline.yml@{{PBA_SHA}}
+    with:
+      pba_ref: "{{PBA_SHA}}"
+      runner_mode: pool-only
+      dispatched_context: ${{ inputs.pba_laptop_context }}

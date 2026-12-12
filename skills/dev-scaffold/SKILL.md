@@ -58,6 +58,22 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   project's PR and push refs. Each Vercel project managed by PBA has
   `vercel.json` `"git": {"deploymentEnabled": false}`. Enable deploy targets
   as their secrets become available.
+  Approved private repositories can pilot pull request checks using
+  `../../templates/ci-laptop-caller.yml` as `.github/workflows/ci.yml`.
+  Replace each `{{PBA_SHA}}` with the same reviewed PBA commit and allow that
+  reusable `pipeline.yml` revision on the runner group. Register the dispatch
+  input on the default branch before testing the laptop path.
+  Select portable jobs under `ci.laptop_pool.gates` or `components` in
+  `pba.yml`. Keep them on their configured Ubuntu runners for ordinary CI
+  and fallback. Choose jobs without a deployment environment, database service,
+  or dependency on the event payload. The caller runs release pushes, merge
+  groups, and fork pull requests on GitHub. PRs, queue entries, and release
+  pushes report the same `ci / verify` check.
+  If selected checks need to queue, set `laptop_slots` to the number of
+  runners required at pickup. Use `ci.laptop_pool.runner_labels` to reserve a
+  slot for a longer check. Follow the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md#automatic-github-hosted-fallback).
+  Compare CI time and estimated hosted cost for the same revision with the
+  laptop available and with hosted fallback before enabling a required check.
 - `CLAUDE.md` documents the workspace layout and conventions. Next.js
   workspaces keep their generated `AGENTS.md` block committed and imported
   from `CLAUDE.md` with `@AGENTS.md`.
