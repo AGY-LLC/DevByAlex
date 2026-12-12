@@ -66,8 +66,9 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   Select portable jobs under `ci.laptop_pool.gates` or `components` in
   `pba.yml`. Keep them on their configured Ubuntu runners for ordinary CI
   and fallback. Choose jobs without a deployment environment, database service,
-  or dependency on the event payload. The caller runs release pushes and
-  fork pull requests on GitHub.
+  or dependency on the event payload. The caller runs release pushes, merge
+  groups, and fork pull requests on GitHub. PRs, queue entries, and release
+  pushes report the same `ci / verify` check.
   If selected checks need to queue, set `laptop_slots` to the number of
   runners required at pickup. Use `ci.laptop_pool.runner_labels` to reserve a
   slot for a longer check. Follow the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md#automatic-github-hosted-fallback).

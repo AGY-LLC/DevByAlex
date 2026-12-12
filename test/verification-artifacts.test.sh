@@ -16,7 +16,26 @@ bash "$scratch/devbyalex/install.sh" "$scratch/app" > /dev/null
 bash "$scratch/devbyalex/install.sh" "$scratch/app" --update > /dev/null
 
 cd "$scratch/app"
-test -f .claude/templates/ci-laptop-caller.yml
+node - "$pba_dir" .claude/templates/ci-laptop-caller.yml <<'NODE'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { parse } = require(path.join(process.argv[2], 'node_modules', 'yaml'));
+const pin = 'a'.repeat(40);
+const source = fs.readFileSync(process.argv[3], 'utf8').replaceAll('{{PBA_SHA}}', pin);
+const workflow = parse(source);
+assert.deepEqual(workflow.on.merge_group, { types: ['checks_requested'] });
+
+const { ci, hybrid, 'pba-pool': worker } = workflow.jobs;
+assert.equal(ci.if, "github.event_name == 'push' || github.event_name == 'merge_group'");
+assert.equal(hybrid.if, "github.event_name == 'pull_request'");
+assert.equal(hybrid.name, 'ci');
+const reusable = 'AGY-LLC/PipelineByAlex/.github/workflows/';
+assert.equal(ci.uses, reusable + 'pipeline.yml@' + pin);
+assert.equal(hybrid.uses, reusable + 'ci-with-runner-fallback.yml@' + pin);
+assert.equal(worker.uses, reusable + 'pipeline.yml@' + pin);
+for (const job of [ci, hybrid, worker]) assert.equal(job.with.pba_ref, pin);
+NODE
 grep -Fxq 'node_modules/' .gitignore
 test "$(grep -Fxc '/verification-artifacts/' .gitignore)" -eq 1
 git check-ignore -q -- verification-artifacts/revision/trace.zip

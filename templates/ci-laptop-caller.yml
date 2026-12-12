@@ -9,6 +9,8 @@ on:
     branches: [main, staging]
   pull_request:
     branches: [main, staging]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       pba_laptop_context:
@@ -28,6 +30,15 @@ concurrency:
 
 jobs:
   ci:
+    if: github.event_name == 'push' || github.event_name == 'merge_group'
+    uses: AGY-LLC/PipelineByAlex/.github/workflows/pipeline.yml@{{PBA_SHA}}
+    with:
+      pba_ref: "{{PBA_SHA}}"
+    secrets: inherit
+
+  hybrid:
+    # Preserve the required ci / verify check on pull requests.
+    name: ci
     if: github.event_name == 'pull_request'
     permissions:
       actions: write
@@ -44,10 +55,3 @@ jobs:
       pba_ref: "{{PBA_SHA}}"
       runner_mode: pool-only
       dispatched_context: ${{ inputs.pba_laptop_context }}
-
-  deploy-ci:
-    if: github.event_name == 'push'
-    uses: AGY-LLC/PipelineByAlex/.github/workflows/pipeline.yml@{{PBA_SHA}}
-    with:
-      pba_ref: "{{PBA_SHA}}"
-    secrets: inherit
