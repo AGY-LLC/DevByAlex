@@ -3,10 +3,8 @@ _meta:
   type: doc
   title: "Best practice, Payments"
   summary: How to plan, build, and review Stripe-based payments and subscriptions, tier model, webhook-driven state, idempotency, and the failure modes to check on any billing diff.
-  sensitivity: internal
-  read_scope: brain.read
   tags: [practice, engineering, payments, stripe, billing, init, feature, review]
-  updated: 2026-12-08
+  updated: 2026-12-11
 
 practice:
   id: payments
