@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
           repository: AGY-LLC/PipelineByAlex
-          ref: 6f61a84108a095901f96cbf67d1a18f16090e4d0
+          ref: 68b066930ec59ff09acf23deee6d13e572a37fb9
           path: .pba-tool
           persist-credentials: false
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271
