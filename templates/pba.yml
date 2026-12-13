@@ -94,6 +94,10 @@ gates:
 ci:
   push: [main, staging]
   pull_request: [main, staging]
+  # For an approved private repository using templates/ci-laptop-caller.yml.
+  # Keep the normal runner on each selected gate or component for fallback.
+  # laptop_pool:
+  #   gates: [verification-artifacts]
 
 # ── deploy targets (defined once, referenced per branch) ────────────────────
 # Two Vercel projects (one per surface) + Prisma migrations for web/. Turn OFF
