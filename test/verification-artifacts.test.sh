@@ -32,9 +32,10 @@ const pr = "github.event_name == 'pull_request'";
 const enabled = "vars.PBA_LAPTOP_ENABLED == 'true'";
 const defaultBranch = "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)";
 const headRepo = 'github.event.pull_request.head.repo.full_name';
+const author = 'github.event.pull_request.user.login';
 assert.equal(ci.if, "github.event_name == 'push' || github.event_name == 'merge_group'");
-assert.equal(normalized(hosted), `${pr} && (vars.PBA_LAPTOP_ENABLED != 'true' || ${headRepo} != github.repository)`);
-assert.equal(normalized(hybrid), `${pr} && ${enabled} && ${headRepo} == github.repository`);
+assert.equal(normalized(hosted), `${pr} && (vars.PBA_LAPTOP_ENABLED != 'true' || ${headRepo} != github.repository || ${author} == 'dependabot[bot]')`);
+assert.equal(normalized(hybrid), `${pr} && ${enabled} && ${headRepo} == github.repository && ${author} != 'dependabot[bot]'`);
 assert.equal(normalized(worker), "github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' && "
   + `${enabled} && ${defaultBranch} && inputs.pba_laptop_context != ''`);
 assert.equal(hosted.name, 'ci');
