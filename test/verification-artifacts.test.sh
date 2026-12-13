@@ -7,6 +7,7 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR
+pba_pin="$(git -C "$pba_dir" rev-parse --verify HEAD)"
 
 mkdir -p "$scratch/devbyalex" "$scratch/app"
 cp -R "$source_dir"/{install.sh,templates,agents,knowledge,skills,.claude-plugin} "$scratch/devbyalex/"
@@ -16,12 +17,12 @@ bash "$scratch/devbyalex/install.sh" "$scratch/app" > /dev/null
 bash "$scratch/devbyalex/install.sh" "$scratch/app" --update > /dev/null
 
 cd "$scratch/app"
-node - "$pba_dir" .claude/templates/ci-laptop-caller.yml <<'NODE'
+node - "$pba_dir" .claude/templates/ci-laptop-caller.yml "$pba_pin" <<'NODE'
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require(path.join(process.argv[2], 'node_modules', 'yaml'));
-const pin = 'a'.repeat(40);
+const pin = process.argv[4];
 const source = fs.readFileSync(process.argv[3], 'utf8').replaceAll('{{PBA_SHA}}', pin);
 const workflow = parse(source);
 assert.deepEqual(workflow.on.merge_group, { types: ['checks_requested'] });
@@ -77,6 +78,57 @@ for (const id of ['marketing', 'web']) {
 }
 NODE
 done
+
+git -c user.name='Installer fixture' -c user.email=fixture@example.test commit --allow-empty -qm 'Prepare runner fixture'
+node - "$pba_dir" "$scratch/laptop-pba.yml" "$pba_pin" "$(git rev-parse HEAD)" <<'NODE'
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const [pbaDir, configFile, pipeline, head] = process.argv.slice(2);
+const { parse } = require(path.join(pbaDir, 'node_modules', 'yaml'));
+const config = parse(fs.readFileSync('pba.yml', 'utf8'));
+config.ci.laptop_pool = { gates: ['verification-artifacts'] };
+fs.writeFileSync(configFile, JSON.stringify(config));
+
+const ref = 'refs/pull/42/merge';
+const event = 'pull_request';
+function planned(mode) {
+  const env = { ...process.env, GITHUB_REPOSITORY: 'example/fixture', PBA_RUNNER_MODE: mode, PBA_REF: pipeline };
+  delete env.GITHUB_OUTPUT;
+  delete env.PBA_DISPATCHED_CONTEXT;
+  if (mode === 'pool-only') {
+    env.GITHUB_EVENT_NAME = 'workflow_dispatch';
+    env.GITHUB_ACTOR = 'github-actions[bot]';
+    env.PBA_DISPATCHED_CONTEXT = JSON.stringify({
+      sha: head, pba_ref: pipeline, event, ref, base_ref: 'staging', base_sha: '',
+    });
+  }
+  const rows = execFileSync(process.execPath, [
+    path.join(pbaDir, 'bin/pba.mjs'), 'plan', '--config', configFile, '--ref', ref,
+    '--event', event, '--base-ref', 'staging',
+  ], { env, encoding: 'utf8' }).split('\n');
+  return Object.fromEntries(['components', 'gates'].map((key) => {
+    const value = rows.find((row) => row.startsWith(key + '=')).slice(key.length + 1);
+    return [key, JSON.parse(value)];
+  }));
+}
+const full = planned('as-configured');
+const hosted = planned('without-pool');
+const fallback = planned('pool-on-hosted');
+const laptop = planned('pool-only');
+const selected = full.gates.find(({ id }) => id === 'verification-artifacts');
+assert.ok(selected?.script_b64);
+assert.deepEqual(hosted.components, full.components);
+assert.deepEqual(hosted.gates, full.gates.filter((gate) => gate !== selected));
+assert.deepEqual(fallback, { components: [], gates: [selected] });
+assert.deepEqual(laptop.components, []);
+assert.equal(laptop.gates.length, 1);
+assert.ok(laptop.gates[0].runner.includes('self-hosted'));
+assert.ok(laptop.gates[0].runner.includes('pba-ci'));
+assert.equal(laptop.gates[0].script_b64, selected.script_b64);
+console.log('The installed template preserves the full hosted plan and sends the same selected check to the laptop or fallback.');
+NODE
 
 mkdir -p docs/visual-qa/revision docs/acceptance-runs/revision verification-artifacts/revision "apps/web root"
 printf '# Acceptance scenarios\n' > docs/ACCEPTANCE_TESTS.md
