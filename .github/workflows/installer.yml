@@ -50,3 +50,4 @@ jobs:
           node-version: 24
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: node --test ../dev-update-source.test.mjs
