@@ -3,7 +3,7 @@ id: stack-firebase
 title: "Firebase / Auth Tools"
 summary: "I've used Firebase for auth (Firebase Auth) and related services. My relationship with it is complicated: it's fast to start, and Google OAuth via Firebase is still something I reach for in specifi…"
 tags: ["stack", "firebase"]
-updated: 2026-05-28
+updated: 2026-12-16
 ---
 # Firebase / Auth Tools
 
@@ -132,4 +132,4 @@ AI knows Firebase Auth fairly well but sometimes mixes up client SDK vs Admin SD
 
 AI also tends to miss the token refresh issue: it'll generate code that calls `getIdToken()` without proactive refresh. Always add the refresh logic explicitly.
 
-Useful prompt: *"Write a server-side token verification middleware for Next.js App Router that uses Firebase Admin to verify a Bearer token from the Authorization header. Return 401 on invalid or missing token. TypeScript."*
+Useful prompt: *"Write a server-side helper for Next.js App Router that uses Firebase Admin to verify a Bearer token from the Authorization header; call it in every route handler and server action that reads or writes protected data. Return 401 on invalid or missing token. TypeScript."*

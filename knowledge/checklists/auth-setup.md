@@ -58,7 +58,7 @@ What I go through every time I set up authentication on a new project. Informed 
 - [ ] If method management is supported, authenticated users can add, verify, use, and disconnect methods; linking requires proof of current account + new method and cannot create a duplicate user
 - [ ] If disconnect is supported, removing the last verified, currently usable method is blocked with an actionable explanation
 - [ ] Supported method/password/recovery changes send an out-of-band security notification
-- [ ] Session and ownership/role/permission/tenant policy are checked server-side where protected data is read or written, on every request and resource lookup; middleware/proxy alone or UI visibility is never the guard
+- [ ] Session and ownership/role/permission/tenant policy are enforced at one server-side boundary next to the data (service/data-access layer) on every protected request and resource lookup; middleware/proxy alone or UI visibility is never the guard
 - [ ] Role/membership grant and revoke cannot self-elevate, preserve required last-owner/admin invariants, update active sessions/caches as specified, and produce audit evidence
 - [ ] **Return-to-origin redirect implemented**: user lands on the page they were trying to reach, not always `/dashboard`
 - [ ] `return_to` parameter validated to be a relative path (not an external URL) before redirect
