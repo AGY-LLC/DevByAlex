@@ -132,4 +132,4 @@ AI knows Firebase Auth fairly well but sometimes mixes up client SDK vs Admin SD
 
 AI also tends to miss the token refresh issue: it'll generate code that calls `getIdToken()` without proactive refresh. Always add the refresh logic explicitly.
 
-Useful prompt: *"Write a server-side helper for Next.js App Router that uses Firebase Admin to verify a Bearer token from the Authorization header; call it in every route handler and server action that reads or writes protected data. Return 401 on invalid or missing token. TypeScript."*
+Useful prompt: *"Write server-side Firebase Admin auth helpers for Next.js App Router: route handlers verify a Bearer ID token from the Authorization header (401 if missing or invalid); a sign-in route handler exchanges a fresh ID token for an httpOnly session cookie with `createSessionCookie`; Server Components and Server Actions verify that cookie with `verifySessionCookie` (redirect to sign-in or throw if missing or invalid), since actions send no Authorization header. Call one in every place that reads or writes protected data. TypeScript."*
