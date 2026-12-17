@@ -3,7 +3,7 @@ id: stack-nextjs
 title: "Next.js"
 summary: "Default web framework (App Router, Next 16) for web/ and marketing/: version floor, where API docs come from, rules and preferences."
 tags: ["stack", "nextjs"]
-updated: 2026-11-18
+updated: 2026-12-16
 ---
 # Next.js
 
@@ -11,16 +11,16 @@ updated: 2026-11-18
 
 ## Version and API docs
 
-- Install the latest 16.x patch, never older than 16.4.5 (the Nov 3, 2026 security release fixed cross-tenant `use cache` leaks). Next ships a security release every month, so don't pin a patch.
+- Install the latest 16.x patch, never older than 16.5.2 (the Dec 15, 2026 security release fixed eight high-severity issues). Next ships a security release every month, so don't pin a patch.
 - API details (async request APIs, `proxy.ts`, caching, `revalidateTag`) come from the installed version's bundled docs: `next dev` keeps a managed block in `AGENTS.md` pointing at `node_modules/next/dist/docs/`. Read the relevant doc before writing Next code; don't restate those APIs here or edit between the block's markers.
-- Cache Components is the model. New apps set `cacheComponents: true` and `partialPrefetching: true` in `next.config.ts` (`create-next-app` does from 16.4); an existing app switches only by a `docs/DECISIONS.md` decision, migrating with `npx next@canary upgrade --agent=latest`. Cache Components becomes the default in Next 17, and both options are removed.
+- Cache Components is the model. New apps set `cacheComponents: true` and `partialPrefetching: true` in `next.config.ts` (`create-next-app` does); an existing app switches only by a `docs/DECISIONS.md` decision, migrating with `npx next@canary upgrade --agent=latest`. Cache Components becomes the default in Next 17, and both options are removed.
 - Run ESLint directly (`next lint` is gone). Use `next/og` (`ImageResponse`) for OG images, not `@vercel/og`.
 
 ## Rules
 
 - Never mix App Router and Pages Router in a new project.
 - All sensitive logic stays server-side. Treat client components as publicly readable.
-- `proxy.ts` holds only light work (auth checks, redirects, locale): no business logic.
+- `proxy.ts` holds only light work (optimistic auth redirects, locale), never business logic or the only auth check: Next says Proxy is not an authorization boundary.
 - Use `next/image` for all images.
 - Auth redirect flows (including `return_to`) are server-side; validate any client-passed redirect (`../checklists/auth-setup.md`).
 - Webhook routes read the raw body (`await req.text()`) before verifying signatures.
