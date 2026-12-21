@@ -30,6 +30,17 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   use the [DBA presets](../../knowledge/practices/README.md) or existing
   equivalent checks through the project's own configs and scripts.
 - The remote branches reflect the project's approved branch model.
+- For an unarchived `github.com` remote owned by `AGY-LLC` or
+  `alexanderyoza` with Issues enabled, verify the `waiting-on-alex` label.
+  Confirm the owner, Issues setting and archive state from repository metadata
+  before any write. Read the label with
+  `gh api --hostname github.com repos/OWNER/REPO/labels/waiting-on-alex --jq .name`.
+  Only if confirmed missing and authorized, create it with
+  `gh label create waiting-on-alex --repo github.com/OWNER/REPO --color D4C5F9 --description 'Needs Alex to review, decide, or add context'`
+  and verify it by reading it back. If another process created it first, verify
+  presence without overwriting. Use it for issues that need Alex's input, not
+  as a replacement for issue ownership; provisioning does not edit issues or
+  assignees. Report missing access or an unverified label as a blocker.
 - Each workspace starts and has a passing example test. Validate configuration
   when it reads environment variables and document the variable names. The
   default Next.js `web/` app organizes code in `app/`, `components/`,
