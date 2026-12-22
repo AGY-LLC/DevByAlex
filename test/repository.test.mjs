@@ -123,6 +123,16 @@ test('a generated Linear pointer can be retired, while adjacent project rules mu
     put('CLAUDE.md', '@AGENTS.md\n');
     assert.deepEqual(checkRepositoryFiles(cwd, base, commit()), []);
   }
+  const title = '# Marketing studio: approvals — AGY\n\n';
+  const rules = 'Only Alex approves publication.\n'.repeat(150);
+  const large = fixture(t, { 'CLAUDE.md': title + pointer + '\n\n' + rules });
+  large.put('CLAUDE.md', '@AGENTS.md\n');
+  for (const heading of [title, '']) {
+    large.put('AGENTS.md', 'Use the project release gates.\n\n' + heading + rules);
+    assert.deepEqual(checkRepositoryFiles(large.cwd, large.base, large.commit()), []);
+  }
+  large.put('AGENTS.md', 'Use the project release gates.\n\n' + title);
+  assert.match(checkRepositoryFiles(large.cwd, large.base, large.commit()).join(), /preserve the previous/);
   const policy = 'Keep the publishing hold.';
   const { cwd, put, base, commit } = fixture(t, { 'CLAUDE.md': pointer + '\n\n' + policy });
   put('CLAUDE.md', '@AGENTS.md\n');

@@ -91,13 +91,16 @@ function productCollection(file) {
   return /^(archive|ideas|research|docs\/research|brain|campaigns|data\/(?:reports|trends)|editorial|evaluation|corpus|integration|store|review)\//.exec(file)?.[1];
 }
 
-function governedClaude(text) {
+function governedClaude(text, destination = '') {
   const prior = text.replaceAll('\r\n', '\n').trim();
-  const withoutTitle = prior.replace(/^# [\w.-]+\n\n/, '');
+  const title = prior.match(/^# [^\n]+\n\n/)?.[0] ?? '';
+  const withoutTitle = prior.slice(title.length);
   if (withoutTitle === generatedPointer) return '';
   if (!withoutTitle.startsWith(generatedPointer + '\n\n')) return prior;
   const rest = withoutTitle.slice(generatedPointer.length).trim();
-  return canonical.test(rest) ? '' : rest;
+  if (canonical.test(rest)) return '';
+  const titled = title + rest;
+  return destination.includes(titled) ? titled : rest;
 }
 
 function checkInstructions(cwd, before, after, report) {
@@ -144,7 +147,7 @@ function checkInstructions(cwd, before, after, report) {
       const claude = dir + 'CLAUDE.md';
       const legacy = read(before.get(claude));
       const moved = legacy && !canonical.test(legacy) && canonical.test(read(after.get(claude)))
-        ? governedClaude(legacy) : '';
+        ? governedClaude(legacy, text) : '';
       let transfer = 0;
       if (moved && !prior.includes(moved) && text.includes(moved)) {
         if (!text.includes(prior.trim())) report(file, 'retain the existing AGENTS.md policy during consolidation');
