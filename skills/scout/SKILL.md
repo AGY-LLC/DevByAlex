@@ -16,7 +16,11 @@ description: >-
 Find the defects a single skeptical pass would miss, and only those, with the
 reasoning for each verdict on the record. The result is a `FIND-xxx` queue that
 `fix-errors` works without translation and that a later scout run won't
-re-litigate. For a quick diff-level review, `code-review` is cheaper.
+re-litigate. For a quick diff-level review, use the [review checklist](../../knowledge/checklists/code-review.md).
+
+When nested delegation is unavailable, give the section manifest to the
+coordinator for independent review. Record incomplete coverage until those
+reviews return.
 
 ## Done when
 

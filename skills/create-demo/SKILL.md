@@ -17,11 +17,9 @@ description: >-
 
 ## Goal
 
-Footage on disk that shows why the app is worth using, at least one recording
-per surface the user has or plausibly will have soon, reproducible with one
-command. A test proves
-the app works; a demo proves it is worth using. Automating whatever route is
-obvious is the defining failure, and one generic demo is the second.
+Create reproducible recordings for the requested, supported surfaces. Show
+the task that makes the product useful. For AGY, read the project media guide
+and verify storage setup before recording. Treat local output as staging.
 
 ## Done when
 
@@ -64,8 +62,9 @@ obvious is the defining failure, and one generic demo is the second.
   and a second run gives narratively equivalent footage. Files are named
   `<NN>-<surface>-<feature>-<aspect>.<ext>` (e.g.
   `02-social-short-ai-summarize-9x16.mp4`), `NN` matching the flow file, so
-  editors and Remotion can pick them without opening them. With the media
-  toolkit installed, the footage is filed through `media`.
+  editors can identify them. For AGY, read the project media guide before
+  capture. File originals, editable source and exports through `media` in
+  private S3 and verify the stored versions. Report any pending transfers.
 - **The handoff** gives the plan, each output path, flows skipped or deferred
   and why, the product changes to review, and the command to re-record.
 

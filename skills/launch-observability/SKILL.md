@@ -59,7 +59,7 @@ wiring: validate and complete it rather than duplicating it.
 - **Track little, deliberately.** Why: every event is a data flow to disclose
   and maintain; the success definition says which ones matter.
 - **No silent dashboards.** Why: a signal nobody is told about is decoration.
-- **Prove each signal on staging** (push to `staging`, the working line).
+- **Prove each signal on the verified staging deployment** after project review.
   Why: config that was never seen working is the usual reason production goes
   quiet.
 

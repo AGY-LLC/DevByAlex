@@ -3,9 +3,8 @@
 # runtime. To change what runs, edit pba.yml, NOT this file.
 # Reference: AGY-LLC/pipelinebyalex docs/usage.md.
 #
-# Install this file at .github/workflows/ci.yml. The workflow and interpreter
-# default to v1. For an immutable release, set the same full commit SHA in
-# jobs.ci.uses and jobs.ci.with.pba_ref.
+# Install at .github/workflows/ci.yml. Replace both {{PBA_SHA}} values
+# with the same full reviewed PipelineByAlex commit.
 # Approved private repositories can use ci-laptop-caller.yml for pull request
 # checks on a shared runner with automatic GitHub-hosted fallback.
 name: CI
@@ -18,5 +17,7 @@ on:
 
 jobs:
   ci:
-    uses: AGY-LLC/pipelinebyalex/.github/workflows/pipeline.yml@v1
+    uses: AGY-LLC/PipelineByAlex/.github/workflows/pipeline.yml@{{PBA_SHA}}
+    with:
+      pba_ref: "{{PBA_SHA}}"
     secrets: inherit

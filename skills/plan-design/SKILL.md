@@ -1,6 +1,6 @@
 ---
 name: plan-design
-description: "Design-selection stage of the DevByAlex plan phase. It picks the app's visual style with intent before wireframing. Reads docs/SPEC.md (category, audience, tone, density, platform), docs/BRAND.md if present, and any references/anti-patterns, then recommends a named style as PRIMARY (structure, one of the 12 product directions) × SECONDARY (feeling, one of the 50 named styles in knowledge/design/design-styles.md), with a rationale and two alternatives. Alex confirms; then a REQUIRED web search pulls 3–5 real-world references of the confirmed style (live products/sites, gallery entries, actual instances of the style, not descriptions) whose concrete treatments seed the token system; the pick + references + the full design-system tokens (color, type, spacing, radius/shadow, motion, iconography, component rules, states) are written to docs/DESIGN.md and recorded as a decision, so /plan-wireframes and /dev-scaffold build against a committed style. Folds in the former /uiux-init: this skill now writes the complete design doc, not just the style pick. The 'restyle' mode drives the rollout to an existing app: pick a new style, record the supersession, and hand off to /uiux-redesign to apply it across screens. Use after the implementation guide exists, when the user says 'pick a design style', 'choose the look', 'what style should this app be', 'set the visual direction', or 'restyle this app'."
+description: "Choose an app's design style before wireframing. Read the spec and brand, recommend a primary structure and secondary style, get Alex's confirmation, then research real references and write tokens and decisions to docs/DESIGN.md. Use for a new visual direction or a restyle. Hand an approved restyle to uiux-redesign."
 argument-hint: "[optional: a style/direction to steer toward; or 'restyle' to re-pick + roll out to an existing app]"
 license: MIT
 metadata:
@@ -237,8 +237,8 @@ one applied across its screens.
    `docs/DESIGN.md` instead.) This skill owns the **decision**; `/uiux-redesign`
    owns the **application**.
 5. **Guardrails.** A redesign is code change: it goes through the normal loop
-   (green suite at every stop, the accessibility floor re-verified, push to the
-   working branch: not a protected default). The style shift never overrides the
+   (green suite, accessibility verified and the project's PR process
+   followed). The style shift never overrides the
    two hard launch gates.
 
 ## What this skill does NOT do

@@ -13,6 +13,10 @@ Which auth solution to reach for and why. This isn't a comprehensive survey: it'
 
 ## The short version
 
+Start with the approved account posture. For no accounts, record the
+decision and any remaining service or operator access checks. Use this
+provider table only if the product needs identity features.
+
 | Scenario | What I'd use |
 |----------|-------------|
 | Web-only SaaS, want to move fast | Auth.js |
@@ -74,7 +78,7 @@ Which auth solution to reach for and why. This isn't a comprehensive survey: it'
 - Pure web project where Firebase or Auth.js is sufficient
 - Very early prototype where cost matters more than the cross-platform story
 
-**Currently using it on:** cross-platform (web + mobile) projects where session unification matters. See [Projects](../projects/index.md) for where this has actually played out.
+Use the project's current identity ADR to check which methods it supports.
 
 ---
 
@@ -157,4 +161,4 @@ See [Auth Setup Checklist](../checklists/auth-setup.md) for the full implementat
 
 ---
 
-*See also: [Firebase integration](./firebase.md) | [Projects](../projects/index.md) | [Auth Setup Checklist](../checklists/auth-setup.md)*
+*See also [Firebase integration](./firebase.md) and [Auth Setup Checklist](../checklists/auth-setup.md).*

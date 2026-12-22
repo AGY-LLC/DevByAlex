@@ -28,7 +28,7 @@ The workflow's `docs/` artifacts are a fixed set, each with one owner:
 
 | Doc | Owned by | Holds |
 |-----|----------|-------|
-| `STATUS.md` | every skill (last write) | stage, gates, feature table, next action, blockers, short log |
+| `STATUS.md` | coordinator | stage, gates, feature table, next action, blockers, short log |
 | `SPEC.md` | `plan-spec` | what the app is and is not |
 | `BRAND.md` | `marketer-brand-generation` | positioning, voice, messaging |
 | `IMPLEMENTATION_GUIDE.md` + `features/` | `plan-guide` | the ordered build plan + per-feature cards |
@@ -36,10 +36,11 @@ The workflow's `docs/` artifacts are a fixed set, each with one owner:
 | `wireframes/` + `design/RESOURCES.md` | `plan-wireframes` | per-feature frames, specced assets |
 | `adr/` | `plan-guide` seed, `feature-loop` upkeep | what each feature has / deliberately lacks, and why |
 | `DECISIONS.md` | `plan-spec` seed, any skill (add) | project Goal, Hard rules, project-wide decisions |
-| `BUGS.md` / `TWEAKS.md` / `TODO.md` / `FEEDBACK.md` | the lanes | open work only |
+| `BUGS.md` / `TWEAKS.md` / `TODO.md` / `FEEDBACK.md` | local queues, only if configured | open work and sanitized routing records |
 | `ACCEPTANCE_TESTS.md` | `launch-acceptance` | staging scenario spec |
 | `AI_WORKFLOW.md` | `init-ai` | the stamped map (this workflow) |
 | `staging-smoke-test.md` | `staging-smoke-test` | the manual pre-prod walkthrough |
+| `secrets.manifest.json` | `init-ai`, maintained with configuration changes | names, environments and project ownership only |
 
 **Creating any other `docs/` file requires a recorded decision in
 `DECISIONS.md`** naming why no existing doc can hold the content. The default
@@ -61,13 +62,12 @@ inventories, dependency lists, anything derivable by reading the code or
 `git log`. Docs hold what **cannot** be derived: intent, approvals,
 deliberate omissions, the reason behind a choice, what happens next.
 
-## 5. Writing last means reconciling, not appending
+## 5. Reconcile only changed state
 
-Every skill reads STATUS first and writes it last, and that last write is a
-**reconcile pass**, never a bare append: check off what the unit completed,
-delete blockers it resolved, remove lane entries it drained, delete content
-its work superseded, fix links its changes broke. Appending a log line above
-stale state is a policy violation, not a style miss.
+The coordinator owns the final STATUS entry. Follow [the handoff](delivery.md#handoff).
+Update completed items, remove resolved blockers and superseded text, and fix
+broken links. Keep unverified issues open. Read-only work and unchanged
+state need no log entry.
 
 ## 6. Append-heavy sections rotate
 
@@ -126,8 +126,8 @@ sweep doesn't re-flag it.
 
 **The one-paragraph policy:** the doc set is closed and every fact has one
 home; docs hold current state and governing decisions, never what code or git
-already records; every skill's final doc write is a reconcile pass that
-prunes what its work completed or superseded; append-heavy sections rotate on
+already records; the coordinator reconciles changed state and
+prunes completed or superseded items. Append-heavy sections rotate on
 hard caps; supersession replaces rather than accumulates; doc bloat is a
 review finding like dead code; and pruning never touches gates, active ADRs,
 open lane entries, or compliance records.

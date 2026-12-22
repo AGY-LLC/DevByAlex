@@ -1,28 +1,23 @@
 # {{APP_NAME}}: DevByAlex Status
 
-> Single source of truth for the autonomous workflow. `dev-goal` reads this
-> file to decide what to do next; every stage/feature skill updates it. Keep it
-> short and current: push detail into feature cards and the log. Use absolute
-> dates. Tag anything inferred (not observed) `(needs review)`.
->
-> **Bugs you hit go in [`docs/BUGS.md`](./BUGS.md), cosmetic tweaks in
-> [`docs/TWEAKS.md`](./TWEAKS.md), planned changes in [`docs/TODO.md`](./TODO.md),
-> and post-launch user feedback in [`docs/FEEDBACK.md`](./FEEDBACK.md): not
-> here.** The goal run drains bugs, then tweaks, then todos, **before any build
-> unit** and won't enter the launch stage while any lane has open entries;
-> `/live-triage` converts feedback into those lanes.
+> Keep only current milestones, decisions awaiting Alex, a next action and
+> links to the authoritative tracker and verification runs. The coordinator
+> reconciles changed state once. Use absolute dates. Mark unverified items
+> pending. Keep only applicable project surfaces and record exemptions.
 
 **Stage:** plan <!-- plan | dev | launch | live -->
 **Updated:** {{DATE}} <!-- date · commit · branch -->
 **Stack:** {{STACK}}
+**Queue and release filter** — _tracker link or local BUGS, TWEAKS and TODO_
+**PR base and review requirements** — _project rule_
+**Required surfaces and manual steps** — _acceptance plan link_
 
-## Gates (Alex approves these: agents must never self-check them)
+## Gates requiring Alex’s approval
 
 - [ ] Spec approved
 - [ ] Implementation guide approved
-- [ ] Wireframes approved   ← the **dev stage is blocked** until these three are checked
-- [ ] Staging deployed   ← auto via Pipeline by Alex on push to `staging`
-- [ ] `staging → main` production promotion approved   ← Alex's call; `main` is protected production
+- [ ] Wireframes approved or exemption recorded by Alex
+- [ ] Production promotion approved for the reviewed candidate
 - [ ] Legal & compliance passed   ← **hard gate**: not ship-ready until the `/launch-compliance` scan is clean
 - [ ] Accessibility (WCAG 2.2 AA) passed   ← **hard gate**: not ship-ready until the a11y audit is clean
 
@@ -31,7 +26,7 @@
 - [ ] `docs/SPEC.md` written
 - [ ] Brand foundation (`docs/BRAND.md`): if public-facing (`/marketer-brand-generation`)
 - [ ] `docs/IMPLEMENTATION_GUIDE.md` written
-- [ ] Feature ADRs seeded (`docs/adr/`: one per feature; existing repos: **backfilled before any feature work**)
+- [ ] Feature ADRs seeded in `docs/adr/` before running the full feature loop
 - [ ] Design style chosen (`docs/DESIGN.md`): PRIMARY × SECONDARY via `/plan-design`, with web-searched real-world references recorded (rides under the wireframes gate)
 - [ ] Wireframes created (`docs/wireframes/`)
 - [ ] Design resources specced (`docs/design/RESOURCES.md`): loader · marketing load-in · OG preview image
@@ -39,13 +34,13 @@
 ## Dev
 
 - [ ] Scaffold (one-time baseline)
-- [ ] Custom app loader (built per `docs/design/RESOURCES.md`, or override recorded with a reason: never silently skipped)
-- [ ] Authentication (first feature; built + exhaustively validated from
-      `docs/features/authentication.md`)
+- [ ] Custom app loader where applicable, or recorded override
+- [ ] Authentication and applicable access checks validated from
+      `docs/features/authentication.md`. For no accounts, link the approved ADR
+      and any remaining operator or service checks.
 
-> Every later feature must keep the stable auth regression suite green and
-> preserve `docs/adr/auth.md`; integration validation rechecks both before the
-> feature can be marked done.
+> Preserve the access decision in `docs/adr/auth.md`. Later features rerun
+> applicable regression checks.
 
 ### Features
 
@@ -60,29 +55,33 @@ Maestro native); `n/a` when the feature has no user-facing flow.
 
 ## Launch
 
-- [ ] No open entries in `docs/BUGS.md`, `docs/TWEAKS.md`, or `docs/TODO.md`   ← soft gate: the loop won't enter launch while any lane has open entries
+**Candidate** — _staging SHA, environment, shared evidence URL and run date_
+
+- [ ] No open bugs, tweaks or TODOs in the approved release scope
+- [ ] CI passed for the candidate
+- [ ] Staging deployment verified for the same commit
 - [ ] Observability wired: error monitoring (PII-scrubbed) + consent-gated analytics + uptime, verified on staging (`/launch-observability`)
 - [ ] Acceptance tests written (`docs/ACCEPTANCE_TESTS.md`)
-- [ ] Acceptance suite passed against staging (`/launch-verify`)   ← gate `/launch-submit` reads as "acceptance suite green"
-- [ ] Visual QA passed: iOS + Android screenshots reviewed (`/launch-visual-qa`)
+- [ ] Acceptance suite passed against staging (`/launch-verify`) for every required surface and manual step on the candidate
+- [ ] Visual QA passed on supported platforms with shared evidence
 - [ ] Staging smoke test passed
 - [ ] Launch-readiness audit passed
 - [ ] Legal/compliance scan passed: ToS, privacy policy, cookie consent (`/launch-compliance`)
 - [ ] Accessibility audit passed (WCAG 2.2 AA)
 - [ ] SEO audit passed
 - [ ] Prose pass done
-- [ ] Store listing assets generated: App Store + Play (`/launch-store-assets`)
-- [ ] Submitted to TestFlight + Play internal (manual): `/launch-submit`, human-triggered only
+- [ ] Store listing assets verified for applicable stores
+- [ ] Internal delivery recorded per requested store, only after explicit authorization
 
 ## Live (post-launch)
 
 - [ ] Observability receiving real production events (not just the staging test events)
-- [ ] Feedback triage running: `/live-triage` drains `docs/FEEDBACK.md` into the bug/tweak/todo lanes
+- [ ] Sanitized feedback triaged in the authoritative queue
 
 ## Next action
 
-<!-- dev-goal reads THIS line first. Exactly one next step. -->
-→ Run `/plan-spec` to interview and write the spec.
+<!-- One approved next action. Use plan-spec for a new app. -->
+→ _requested task or planning step_
 
 ## Blockers / open questions
 
@@ -90,7 +89,7 @@ Maestro native); `n/a` when the feature has no user-facing flow.
 
 ## Log
 
-<!-- newest first: date, skill, what changed (branch, commit), pulse: <staging URL> · <screenshot paths> (or pulse: n/a for non-UI runs).
-     Rotates: keep the current stage's entries, max ~15 lines; prune the rest
-     on stage transition (git keeps the history). -->
+<!-- Newest first, about 15 lines maximum. Date, work ID, outcome, tested
+revision and affected surfaces. Link the PR and shared evidence, or mark
+evidence pending or n/a. Invalidate release results if the candidate changes. -->
 - {{DATE}}, init-ai, workflow bootstrapped.

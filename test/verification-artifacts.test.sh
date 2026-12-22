@@ -10,7 +10,7 @@ unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_COMMON_DIR
 pba_pin="$(git -C "$pba_dir" rev-parse --verify HEAD)"
 
 mkdir -p "$scratch/devbyalex" "$scratch/app"
-cp -R "$source_dir"/{install.sh,templates,agents,knowledge,skills,.claude-plugin} "$scratch/devbyalex/"
+cp -R "$source_dir"/{install.sh,installer.mjs,templates,agents,knowledge,skills,.claude-plugin} "$scratch/devbyalex/"
 git -C "$scratch/app" init -q
 printf 'node_modules/\n' > "$scratch/app/.gitignore"
 bash "$scratch/devbyalex/install.sh" "$scratch/app" > /dev/null
@@ -23,6 +23,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parse } = require(path.join(process.argv[2], 'node_modules', 'yaml'));
 const pin = process.argv[4];
+for (const name of fs.readdirSync('.claude/skills')) {
+  const skill = fs.readFileSync(path.join('.claude/skills', name, 'SKILL.md'), 'utf8');
+  const header = parse(skill.split(/^---$/m)[1]);
+  assert.equal(header.name, name);
+  assert.ok(header.description?.length > 0 && header.description.length <= 1024, name);
+}
+for (const file of fs.readdirSync('.claude/knowledge/practices').filter(name => name.endsWith('.yaml'))) {
+  const { practice } = parse(fs.readFileSync(path.join('.claude/knowledge/practices', file), 'utf8'));
+  for (const skill of practice?.matched_skills ?? [])
+    assert.ok(fs.existsSync(path.join('.claude/skills', skill, 'SKILL.md')), skill);
+}
 const source = fs.readFileSync(process.argv[3], 'utf8').replaceAll('{{PBA_SHA}}', pin);
 const workflow = parse(source);
 assert.deepEqual(workflow.on.merge_group, { types: ['checks_requested'] });
@@ -42,6 +53,9 @@ assert.equal(normalized(worker), "github.event_name == 'workflow_dispatch' && gi
 assert.equal(hosted.name, 'ci');
 assert.equal(hybrid.name, 'ci');
 const reusable = 'AGY-LLC/PipelineByAlex/.github/workflows/';
+const basic = parse(fs.readFileSync('.claude/templates/ci-caller.yml', 'utf8').replaceAll('{{PBA_SHA}}', pin));
+assert.equal(basic.jobs.ci.uses, reusable + 'pipeline.yml@' + pin);
+assert.equal(basic.jobs.ci.with.pba_ref, pin);
 assert.equal(hybrid.uses, reusable + 'ci-with-runner-fallback.yml@' + pin);
 for (const job of [ci, hosted, worker]) assert.equal(job.uses, reusable + 'pipeline.yml@' + pin);
 for (const job of [ci, hosted, hybrid, worker]) assert.equal(job.with.pba_ref, pin);
@@ -130,7 +144,7 @@ assert.equal(laptop.gates[0].script_b64, selected.script_b64);
 console.log('The installed template preserves the full hosted plan and sends the same selected check to the laptop or fallback.');
 NODE
 
-mkdir -p docs/visual-qa/revision docs/acceptance-runs/revision verification-artifacts/revision "apps/web root"
+mkdir -p .media/runs docs/visual-qa/revision docs/acceptance-runs/revision verification-artifacts/revision "apps/web root"
 printf '# Acceptance scenarios\n' > docs/ACCEPTANCE_TESTS.md
 printf 'API_KEY=\n' > .env.example
 printf 'PUBLIC_MODE=production\n' > "apps/web root/.env.production"
@@ -142,11 +156,11 @@ test ! -e .claude/templates
 bash "$scratch/pull_request.verification-artifacts"
 bash "$scratch/pull_request.local-env-files"
 
-for file in verification-artifacts/revision/trace.zip docs/visual-qa/revision/FINDINGS.md docs/acceptance-runs/revision/result.json; do
+for file in .media/runs/manifest.json verification-artifacts/revision/trace.zip docs/visual-qa/revision/FINDINGS.md docs/acceptance-runs/revision/result.json; do
   printf 'test evidence\n' > "$file"
   git add -f -- "$file"
   if bash "$scratch/pull_request.verification-artifacts" 2>"$scratch/guard.log"; then
-    printf 'Tracked artifact was accepted: %s\n' "$file" >&2
+    printf 'Tracked verification or media artifact was accepted: %s\n' "$file" >&2
     exit 1
   fi
   grep -Fxq "$file" "$scratch/guard.log"

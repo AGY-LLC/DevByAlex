@@ -1,6 +1,6 @@
 ---
 name: init-ai
-description: "Initialize or integrate the DevByAlex autonomous build workflow into an app repo. Takes a path to the app folder (or uses cwd), detects the repo's current state (blank, scaffolded, partway, or mature), stamps the docs/ workflow files (SPEC, IMPLEMENTATION_GUIDE, STATUS, feature cards, wireframes, acceptance tests) without clobbering existing work, then reconciles STATUS.md and the TODO/next-action queue against what is actually already done versus not. Routes to the correct next stage. Works on brand-new empty repos and existing codebases alike. Use when the user says 'init-ai', 'set up the DevByAlex workflow', 'initialize this app for the workflow', or points at a folder to bring under the autonomous build process."
+description: "Provision or reconcile project-scoped DevByAlex skills and project state. Preserve existing work, identify the active tracker and release process, and recommend the next approved step."
 argument-hint: "[path to the app folder: defaults to cwd]"
 license: MIT
 metadata:
@@ -12,24 +12,20 @@ metadata:
 
 ## Goal
 
-The app repo is workflow-ready: DevByAlex is provisioned into the app's own
-`.claude/`, the `docs/` control files exist without any existing work
-overwritten, `docs/STATUS.md` says what the repo has actually proven (not
-template defaults), and the user gets the one next command. It works the same
-on a blank repo or a half-built one, sets up state only and builds nothing.
-
-The target is the first argument, else the cwd; confirm the absolute folder
-when ambiguous, and ask before creating one that doesn't exist. Templates and
-knowledge resolve at `../../templates/` and `../../knowledge/` from this skill,
-which works both from the source repo and from an app it already provisioned;
-the provisioner is `install.sh` at the source repo root (`../../`).
+Prepare the target (argument or current directory) for Claude Code and
+Codex. Establish accurate state, preserve existing work and recommend the
+next action. Read applicable project instructions before choosing a mode.
 
 ## Done when
 
-- **Provisioned:** `<repo-root>/install.sh <app>` copied `skills/`, `agents/`,
-  `templates/` and `knowledge/` into `<app>/.claude/` (`--symlink` only when
-  the user wants a live link for dogfooding on this machine). Re-runs re-sync
-  instead of duplicating.
+- **Provisioned.** If the target already has a DevByAlex stamp and the
+  installed skills, templates and knowledge, continue directly to inventory.
+  Resolve the real skill directory first, then use `../../templates/` and
+  `../../knowledge/` from there. An installed skill does not contain the installer.
+  For a first install, use a trusted DevByAlex source checkout. Preview
+  `./install.sh "<app>" --dry-run`, then install from the same checkout.
+  For incomplete or legacy installs use `dev-update` to verify the source
+  and plan repairs. Never reinstall automatically during reconciliation.
 - **Inventoried** (read-only): VCS state; stack (manifest, framework, package
   manager, TypeScript, ORM, test runner, lint, CI); built surfaces (routes,
   components, API, schema, payments); auth presence, kept separate from
@@ -39,13 +35,17 @@ the provisioner is `install.sh` at the source repo root (`../../`).
   integrating: read and preserve them); scattered feature or decision docs
   outside the workflow files; orphans (dead routes and exports, unused deps,
   scratch scripts, `.bak` copies, superseded docs), split into substantial
-  work and trivial litter; `CLAUDE.md` and `README.md` conventions.
+  work and trivial litter. Check applicable AGENTS.md, CLAUDE.md, README,
+  tracker ownership, active PRs, deployment workflows and release rules.
 - **Classified** as blank (no app code), scaffolded (skeleton and tooling, no
   features), partial (some features or auth) or mature (broad coverage, mostly
   validation and launch work left).
-- **Stamped:** each template below is copied to its destination only where
-  that is absent, with `{{APP_NAME}}`, `{{DATE}}` and stack filled and
-  dates absolute:
+- **Stamped** for full onboarding only. For tooling-only installs, keep
+  existing project conventions and skip creating workflow documents. In full
+  mode copy only absent files. Fill app name, stack, project identifier and
+  date. Use the approved staging URL when available, otherwise record pending.
+  Skip local queues when the project uses a tracker. Never create parallel
+  sources of work.
 
   | Template | Destination |
   |----------|-------------|
@@ -54,39 +54,33 @@ the provisioner is `install.sh` at the source repo root (`../../`).
   | `feature-card.md` | `docs/features/_TEMPLATE.md` |
   | `adr-README.md`, `adr-feature.md` | `docs/adr/README.md`, `docs/adr/_TEMPLATE.md` |
   | `wireframes-README.md` | `docs/wireframes/README.md` |
-  | `verify-SKILL.md` | `.claude/skills/verify/SKILL.md` (app-owned local verification command) |
+  | `verify-SKILL.md` | `.claude/skills/verify/SKILL.md` (app-owned). If free, link `.agents/skills/verify` to `../../.claude/skills/verify`. |
 
 - **Backfilled additively** into files that already exist, appending only
   what is missing and leaving every line and checkbox as found: in
   `SPEC.md`, the **Auth & access**, **Legal, privacy & compliance** and **SEO &
   discoverability** sections as `(needs review)` stubs; in `STATUS.md`, the two
-  hard gates, the brand and feature-ADR plan rows, the no-open-bugs/tweaks,
-  observability, legal, accessibility, SEO and prose launch rows and
-  `## Live (post-launch)`, all unchecked; in `DECISIONS.md`, the `## Goal`
-  (from the approved spec, else tagged `(needs review)`) and `## Hard rules`
-  sections from the template, above the existing log. A section that may
+  hard gates, brand and feature-ADR plan rows, release-scope work, CI,
+  staging deployment, acceptance authoring and execution, and applicable
+  launch and live checks. Start new checks unchecked. In `DECISIONS.md`
+  add missing Goal, Project delivery and Hard rules sections from the
+  template above the existing log. Tag an unapproved goal `(needs review)`. A section that may
   exist under other wording is flagged, not duplicated.
-- **Secrets:** a repo without a real `docs/secrets.manifest.json` gets the
-  one-time passworder migration when that MCP is connected
-  (`register_project` with components matching `pba.yml`, the manifest from
-  `.env.example` and env usage, values onboarded with `import_env_file` or the
-  human-run `scripts/migrate-environment.sh`; values never enter context), else
-  a pending STATUS note (`knowledge/stack/secrets-passworder.md`).
+- **Secrets.** Record the names-only manifest under the project key when
+  applicable. Replace example fields with the actual names. Follow
+  [the secrets guide](../../knowledge/stack/secrets-passworder.md) for an
+  authorized migration only. Missing access is a pending setup item.
 - **STATUS reconciled from reality** per the rules under Decisions.
-- **Next action and queues seeded:** `## Next action` is the one step from the
-  routing table; `## Blockers / open questions` holds whatever needs a human;
-  `docs/BUGS.md` has one `[show-dont-tell]` entry per leaking screen, fixed by
-  restructuring so layout, hierarchy and labels carry the meaning (not by
-  shortening the copy) and passing design-critic on screenshots (or the
-  summary calls for a redesign pass, `/uiux-audit` or a scoped `fix-errors`
-  plus design-critic sweep, when leakage is pervasive) and one `[orphan]`
-  entry per cluster of trivial orphans; substantial orphaned work is a
-  keep-or-remove question for Alex in blockers, and a keep is recorded (ADR
-  `O`-entry or `docs/DECISIONS.md` line) so sweeps don't re-flag it.
-- **Wired in:** the user was offered a `## DevByAlex workflow` section in
-  `CLAUDE.md` pointing at `docs/AI_WORKFLOW.md` and `docs/STATUS.md`, and a
-  recommendation to commit `<app>/.claude/{skills,agents,templates,knowledge}`
-  for any repo run unattended or in CI.
+- **Routing.** Record the tracker, release filter, supported surfaces,
+  account posture, PR base, CI requirements and deployment method in the
+  project's decisions or link to their existing homes. Use the
+  [delivery policy](../../knowledge/workflow/delivery.md) for bugs, orphan
+  reports and design findings. Report substantial orphaned work for a
+  keep-or-remove decision. Never file external issues without authorization.
+- **Wired in.** Offer a shared pointer in AGENTS.md to the workflow map,
+  with CLAUDE.md importing it where appropriate. Avoid circular imports.
+  Preserve existing instructions. Commit project-scoped workflow files
+  together when committing is authorized.
 - **Reported:** path, stack and maturity; files created vs. left alone;
   backfilled stubs; stage and the one next action; what is present but
   unvalidated (auth, count of validation-pending features) with the note that
@@ -96,11 +90,8 @@ the provisioner is `install.sh` at the source repo root (`../../`).
 
 ## Decisions (and why)
 
-- **Project scope, never `~/.claude`, and copy by default.** Why: user scope
-  would load the workflow into every repo and can't pin each app's STATUS; a
-  copy survives clone and CI, so any checkout needs no MCP token or network
-  brain (only plan-time wireframing wants Penpot). Only DevByAlex-managed names
-  are touched.
+- **Project scope.** Use portable copies by default. The runtimes share
+  one set of skills and guides. A local symlink install is for development.
 - **Presence is not validation.** Authentication is checked only when a doc
   records it was security-validated; otherwise it gets "(auth present: needs
   validation)". Feature rows: Impl ✅ `(needs review)` when code exists, Tests ✅
@@ -115,34 +106,37 @@ the provisioner is `install.sh` at the source repo root (`../../`).
   Scaffold is checked when tooling, skeleton and CI exist. Launch rows only
   when the artifact exists and passed; on integration the compliance rows and
   hard gates stay unchecked as not yet verified, not broken.
-- **The ADR backfill comes before any feature work on an existing repo**
+- **Backfill ADRs before the full feature loop on existing repos**
   (`/plan-guide adr-backfill`: every feature gets `docs/adr/<NN>-<slug>.md`,
   inferred entries `(needs review)`, scattered docs consolidated or removed).
   Why: without a record of what's intentional, validators flag conscious
   choices as gaps. The doc set is closed
   (`knowledge/workflow/doc-maintenance.md`): an extra doc is consolidated,
   kept by a recorded decision, or queued for removal.
-- **A dedicated working branch** (for example `staging`, passed to
-  `/dev-goal --branch` when it isn't the current one). Why: dev skills push
-  straight to the working branch, never a protected `main`.
+- **Project delivery.** Use a topic branch and the approved PR base. Check
+  ownership and Waiting on Alex before selecting work.
 - **Routing**, first match wins:
 
   | Repo state | Next action |
   |------------|-------------|
-  | launched with real users | `/live-triage`, then `/dev-goal` |
+  | existing app, requested maintenance | `/dev-goal <task>` under existing approvals and project rules |
+  | launched, explicit feedback review | `/live-triage` |
   | blank, no spec | `/plan-spec` |
-  | code, no spec | `/plan-spec reverse`, then `/plan-guide`, then re-run |
-  | spec, public-facing, no `docs/BRAND.md` | `/marketer-brand-generation`, then `/plan-guide` |
+  | code, no spec, full onboarding | `/plan-spec reverse`, then Alex reviews the spec |
+  | spec written, approval outstanding | Alex reviews the spec before the guide unless explicitly cleared to draft it |
+  | approved spec, public-facing, no brand | `/marketer-brand-generation` |
   | spec, no guide | `/plan-guide` |
-  | guide, no UI, no design style | `/plan-design` |
-  | guide and style, no wireframes, no UI | `/plan-wireframes` (needs Penpot MCP) |
-  | guide, no wireframes, UI exists | `/plan-wireframes capture` |
-  | guide and wireframes, gates unchecked | Alex reviews and approves; dev is blocked |
+  | guide, no UI planned and no exemption yet | record the surface decision and request Alex's wireframe exemption if absent |
+  | new UI planned, design required and missing | `/plan-design` |
+  | design ready, new UI, no boards or exemption | `/plan-wireframes` |
+  | existing UI without inventory or recorded exemption | `/plan-wireframes capture` |
+  | approval outstanding | Alex reviews the applicable gates |
   | gates approved, no scaffold | `/dev-scaffold` |
-  | scaffolded, no auth | `/dev-auth` |
-  | auth present, unvalidated | `/dev-auth validate` |
-  | any feature missing its ADR | `/plan-guide adr-backfill` |
-  | auth validated, ADRs complete, features remain | `/dev-goal` (validate existing features first, then build) |
+  | no account decision | `/plan-guide` to record one |
+  | accounts required, missing or unverified | `/dev-auth` or `/dev-auth validate` |
+  | explicit no accounts, boundaries not yet checked | verify remaining access boundaries and record authentication as inapplicable, then continue |
+  | missing ADR | `/plan-guide adr-backfill` |
+  | features remain | `/dev-goal <approved scope>` |
   | all features built and validated | `/launch-observability`, `/launch-acceptance`, `/launch-verify`, then `/launch-compliance` and `/launch-readiness` |
 
 ## Hard rules

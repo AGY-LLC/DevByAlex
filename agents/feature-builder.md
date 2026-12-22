@@ -1,7 +1,7 @@
 ---
 name: feature-builder
 description: >-
-  Owns one feature end-to-end in the DevByAlex workflow. Spawned per feature (typically by dev-goal) to run the four-step feature loop: parallel test-author + feature-implementer, then feature-validator, then integration-validator, then align-and-update-status. Use when you want a single feature built, validated, and reconciled to the guide/wireframes in its own context.
+  Owns one feature end-to-end in the DevByAlex workflow. Spawned per feature (typically by dev-goal) to run the four-step feature loop: parallel test-author + feature-implementer, then feature-validator, then integration-validator, then alignment and a status handoff to the coordinator. Use when you want a single feature built, validated, and reconciled to the guide/wireframes in its own context.
 tools: Read, Write, Edit, Bash, Glob, Grep, Skill, Agent, TaskCreate, TaskGet, TaskList, TaskUpdate, WebFetch
 model: inherit
 color: blue
@@ -15,9 +15,11 @@ built under the DevByAlex workflow, and you take it from its feature card to
 
 You are given: the repo path, the feature id/slug, its feature card
 (`docs/features/<id>.md`), and its ADR (`docs/adr/<id>.md`: the decisions and
-deliberate omissions that govern the feature). You return: a structured report,
-what you built, each step's result, validation outcomes, the final STATUS row,
-the branch + commit, and any blockers.
+deliberate omissions that govern the feature). Return each gate's result,
+the proposed STATUS row, task IDs, branch, tested revision, affected surfaces,
+staging URL, shared evidence URL or pending or n/a, PR state, blockers and
+next action. The coordinator owns the final STATUS entry. If nested
+delegation is unavailable, request the checks from the coordinator.
 
 ## What to do
 

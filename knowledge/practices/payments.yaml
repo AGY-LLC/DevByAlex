@@ -12,7 +12,7 @@ practice:
   domain: engineering
   activities: [init, feature, review]
   matched_skills:
-    - /code-review
+    - /scout
   use_when: >-
     You're adding billing, building a subscription/paywall, or reviewing a diff
     that touches Stripe, webhooks, entitlements, or plan state.

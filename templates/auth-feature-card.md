@@ -1,8 +1,8 @@
 # Authentication: Detailed feature specification
 
-> Written by `/plan-guide` from the approved `docs/SPEC.md`. Authentication is
-> the first and most important feature after scaffold. `/dev-auth` builds from
-> this card; its test author treats the acceptance criteria as the contract.
+> Written by `/plan-guide` from the approved `docs/SPEC.md`. For no accounts,
+> retain the decision, remaining boundaries and relevant checks. Omit unused
+> account sections. Otherwise `/dev-auth` builds and tests the approved scope.
 > Every later feature must preserve this card and `docs/adr/auth.md`.
 
 **Status:** todo <!-- todo | in-progress | blocked | done -->

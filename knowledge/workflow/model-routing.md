@@ -24,6 +24,12 @@ Strong model verifies high-risk or ambiguous decisions
 Automated tests provide final objective validation
 ```
 
+In Codex, use the corresponding `dba-<role>` custom agent and available
+model controls. Claude model aliases below are specific to Claude Code.
+Check that required independent review can run. When a worker cannot
+delegate, pass its review request to the coordinator. Missing capabilities
+are an explicit coverage gap.
+
 ## 1. Core routing principle
 
 Choose a model based on the **reasoning difficulty of the current step**, not
