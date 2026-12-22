@@ -19,6 +19,14 @@ For upgrades supply `--previous-sha256 HEX` from the previously approved
 release. Point both runtimes at the script in their existing entry point.
 See [Linear delivery](knowledge/workflow/linear.md) for the runner contract.
 
+## Repository checks
+
+From a project checkout run `node /path/to/DevByAlex/knowledge/workflow/repository.mjs BASE [HEAD]`.
+[The workflow](.github/workflows/repository-files.yml) runs on pull requests and merge groups.
+In another repository replace `uses: ./` with `uses: AGY-LLC/DevByAlex@<reviewed-commit-sha>`.
+The action reads Git trees with read-only access. Keep specs and decisions in the
+project and work updates in Linear. Store generated test output as CI artifacts.
+
 ## Full installation
 
 Use Bash, Git and Node.js 22.18 or newer. From a trusted source checkout,
