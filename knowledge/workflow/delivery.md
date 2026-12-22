@@ -60,7 +60,8 @@ permissions. Local file instructions apply only in local queue mode.
 
 ## Handoff
 
-The coordinator owns the final STATUS entry. A standalone skill is its own
+On Linear the coordinator updates the issue after every push and at handoff.
+Use STATUS only for local queues. A standalone skill is its own
 coordinator. Workers return the outcome, task IDs, branch and tested revision,
 checks run and gaps, affected surfaces, staging URL if deployed, shared evidence
 URL or `pending` or `n/a`, PR and review state, blockers and next action. Use

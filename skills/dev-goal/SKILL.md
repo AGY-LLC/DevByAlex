@@ -16,11 +16,8 @@ project instructions, STATUS and DECISIONS where present, and relevant ADRs.
 An existing project can use its own tracker and conventions for maintenance.
 Offer `init-ai` when a full workflow is requested and its state is missing.
 
-On Linear projects the owner drives each story through independent subagent
-review, corrections, promotion and verified delivery. Take the next authorized
-step whenever the expected result is established and testable. Escalate only
-a specific decision or action that requires Alex. Recheck eligibility before
-each claim. Use [the Linear procedure](../../knowledge/workflow/linear.md).
+On Linear projects use [the shared runner](../../knowledge/workflow/linear.md)
+for decisions and checkpoint each push before proceeding.
 
 ## Decisions
 

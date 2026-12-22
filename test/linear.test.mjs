@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { check, claim } from '../knowledge/workflow/linear.mjs';
+import { check, claim, recordCheckpoint } from '../knowledge/workflow/linear.mjs';
 
 const scope = { workspace: 'work', teams: ['A', 'B'], repository: '7', checkout: '7', complete: true };
 const head = 'b'.repeat(40), main = 'a'.repeat(40), changeHead = 'c'.repeat(40);
@@ -93,4 +93,130 @@ test('an expired waiter cannot claim and revoked scope cannot start work', async
   assert.equal(writes, 0);
   assert.equal(await take(5000), false);
   assert.equal(writes, 1);
+});
+
+const repo = { ...scope, teams: ['A'], base: 'staging', slug: 'owner/project' };
+const run = { token: 'run', executor: 'agent', version: '1', expiresAt: '2099-01-01T00:00:00Z', head: changeHead, testsPassed: true };
+const remote = { repository: '7', slug: repo.slug, branch: 'codex/fix', head: changeHead, liveHead: changeHead,
+  executor: 'agent', checks: 'tests passed', next: 'Review the PR', pr: 4 };
+const task = { ...ready, claim: run, changeHead, pendingDecision: false, review, state: 'In Progress' };
+const gate = (action, issue = task, extra = {}) => check({ action, scope: repo, issues: [issue], run, remote, ...extra });
+
+test('scheduled preflight checks actual runtime, routing, labels and exclusion', () => {
+  const names = ['Draft','Triage','Open','Ready','Claimed','In Progress','Needs Review','In Review','Ready to Merge',
+    'Verifying','Awaiting Promotion','Ready for Release','Done','Blocked','Waiting on Alex','Deferred','Canceled','Duplicate'];
+  const runtime = { scheduled: true, readOnly: true, workspace: repo.workspace, repository: '7', base: 'staging',
+    team: 'A', identity: 'bot', states: Object.fromEntries(names.map((name, id) => [name, String(id)])),
+    labels: { 'alarm-1': 'a', 'alarm-2': 'b', 'alarm-3': 'c' }, holdsReadable: true, privateAlerts: true,
+    destination: 'Linear', githubIssueWrites: false, coordination: { verified: true, mode: 'single-dispatcher', id: 'one' } };
+  const probe = patch => check({ action: 'preflight', scope: repo, issues: [], runtime: { ...runtime, ...patch } });
+  assert.equal(probe({}), true);
+  for (const patch of [{ team: 'B' }, { states: { ...runtime.states, Done: '1' } }, { labels: {} }, { scheduled: false },
+    { coordination: {} }, { holdsReadable: false }, { githubIssueWrites: true }, { base: 'main' }]) assert.equal(probe(patch), false);
+});
+
+test('readiness excludes new or unverifiable scope and queue never substitutes a named issue', () => {
+  const issue = { ...ready, state: 'Open', duplicate: false, independentlyTestable: true, pendingDecision: false,
+    newScope: false, defect: true, reproduced: true };
+  assert.equal(gate('ready', issue), true);
+  for (const patch of [{ defect: undefined }, { duplicate: true }, { newScope: true }, { independentlyTestable: false },
+    { state: 'Draft' }, { state: 'Deferred' }, { reproduced: false }, { pendingDecision: true }])
+    assert.equal(gate('ready', { ...issue, ...patch }), false);
+  assert.deepEqual(gate('queue', ready, { target: 'A-2' }), []);
+  assert.deepEqual(gate('queue', ready, { target: 'A-1' }), ['A-1']);
+});
+
+test('lease and evidence are current at start, publication and merge', () => {
+  const claimed = { ...task, state: 'Claimed' };
+  assert.equal(gate('start', claimed), true);
+  assert.equal(gate('publish'), true);
+  for (const patch of [{ token: 'other' }, { version: '2' }, { executor: 'other' }, { expiresAt: old }]) {
+    assert.equal(gate('start', claimed, { run: { ...run, ...patch } }), false);
+    assert.equal(gate('publish', task, { run: { ...run, ...patch } }), false);
+  }
+  const pr = { number: 4, head: changeHead, liveHead: changeHead, checkedHead: changeHead, base: main,
+    target: 'staging', liveBase: main, checksPassed: true, approvalsMet: true, hold: false };
+  const merge = { ...task, state: 'Ready to Merge' };
+  const saved = gate('checkpoint', merge);
+  assert.equal(gate('merge', merge, { pr, saved }), true);
+  for (const patch of [{ verifiedScope: false }, { duplicate: true }, { newScope: true },
+    { independentlyTestable: false }, { defect: true, reproduced: false }]) {
+    assert.deepEqual(gate('queue', { ...ready, ...patch }), []);
+    assert.equal(gate('start', { ...claimed, ...patch }), false);
+    assert.equal(gate('publish', { ...task, ...patch }), false);
+    assert.equal(gate('merge', { ...merge, ...patch }, { pr, saved }), false);
+  }
+  assert.equal(gate('merge', merge, { pr }), false);
+  for (const patch of [{ liveBase: head }, { number: 7 }, { hold: true }, { approvalsMet: false },
+    { checkedHead: main }, { target: 'main' }, { checksPassed: false }])
+    assert.equal(gate('merge', merge, { pr: { ...pr, ...patch }, saved }), false);
+});
+
+test('push checkpoint is idempotent, private, linked and checked against remote on resume', () => {
+  const saved = gate('checkpoint');
+  assert.deepEqual(saved, gate('checkpoint'));
+  assert.ok(!JSON.stringify(saved).includes('"token"'));
+  assert.deepEqual(saved.links.map(l => l.url), ['https://github.com/owner/project/commit/' + changeHead,
+    'https://github.com/owner/project/pull/4']);
+  assert.equal(gate('resume', task, { saved }), true);
+  assert.equal(gate('resume', { ...task, hold: true }, { saved }), false);
+  assert.equal(gate('resume', { ...task, id: 'other' }, { saved }), false);
+  assert.equal(gate('resume', task, { saved: { ...saved, links: [] } }), false);
+  for (const patch of [{ branch: 'codex/b' }, { head, liveHead: head }, { pr: 5 }, { pr: null }, { next: 'Rebase' }])
+    assert.equal(gate('resume', task, { saved, remote: { ...remote, ...patch } }), false);
+  for (const patch of [{ head }, { pr: undefined }, { slug: 'other/repo' }, { next: '' }, { repository: '8' }])
+    assert.throws(() => gate('checkpoint', task, { remote: { ...remote, ...patch } }));
+  assert.equal(gate('checkpoint', task, { remote: { ...remote, pr: null } }).links.length, 1);
+});
+
+test('staged acceptance requires the right issue, change, staging deployment and checks', () => {
+  const issue = { ...staged, state: 'Verifying', pendingDecision: false };
+  const evidence = { issueId: issue.id, version: issue.version, changeHead, liveHead: head, checkedHead: head,
+    included: true, checksPassed: true, accepted: true, deployedHead: head, proof: 'staging-run' };
+  assert.equal(gate('stage', issue, { evidence }), true);
+  for (const patch of [{ deployedHead: main }, { changeHead: main }, { issueId: 'B-1' },
+    { checksPassed: false }, { accepted: undefined }, { proof: '' }])
+    assert.equal(gate('stage', issue, { evidence: { ...evidence, ...patch } }), false);
+});
+
+test('CLI checks real stdin, distinguishes invalid data and does not echo secrets', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const script = new URL('../knowledge/workflow/linear.mjs', import.meta.url);
+  const { fileURLToPath } = await import('node:url');
+  const cli = (args, input) => spawnSync(process.execPath, [fileURLToPath(script), ...args], { input, encoding: 'utf8' });
+  const input = JSON.stringify({ scope: repo, issues: [task], run, remote });
+  assert.equal(cli(['--help']).status, 0);
+  assert.deepEqual(JSON.parse(cli(['checkpoint'], input).stdout), gate('checkpoint'));
+  assert.equal(cli(['publish'], input).status, 0);
+  assert.equal(cli(['start'], input).status, 1);
+  assert.equal(cli(['start'], JSON.stringify({ action: 'publish' })).status, 2);
+  const bad = cli(['publish'], 'private-invalid-data');
+  assert.equal(bad.status, 2);
+  assert.doesNotMatch(bad.stderr, /private-invalid-data/);
+});
+
+test('remote progress is confirmed after ambiguous writes and drift stops the runner', async () => {
+  let saved, writes = 0, live = remote;
+  const read = async () => ({ issue: task, remote: live, saved });
+  const upsert = async (id, note) => {
+    assert.equal(id, task.id);
+    writes++;
+    saved = note;
+    throw Error('timeout');
+  };
+  const save = writer => recordCheckpoint(repo, task.id, { read, upsert: writer });
+  await save(upsert);
+  await save(upsert);
+  assert.equal(writes, 1);
+  live = { ...remote, next: 'Resolve findings' };
+  await save(upsert);
+  assert.equal(writes, 2);
+  live = { ...live, pr: null };
+  await save(upsert);
+  assert.equal(saved.pr, null);
+  assert.equal(writes, 3);
+  saved = undefined;
+  await assert.rejects(save(async () => {}), /Reconcile/);
+  await assert.rejects(save(async (_, note) => { saved = note; live = { ...remote, head, liveHead: head }; }), /Reconcile/);
+  await assert.rejects(recordCheckpoint(repo, 'B-2', { read, upsert }), /Issue changed/);
 });

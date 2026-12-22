@@ -1,10 +1,25 @@
 # DevByAlex
 
-Project-scoped skills for Claude Code and Codex. Work on one issue in an
-existing product, or plan, build and verify a new product. The project owns
-its decisions, delivery rules and release approvals.
+Shared development scripts and workflows for Claude Code and Codex.
 
-## Install
+## Script-only installation
+
+Use a trusted, reviewed DevByAlex checkout and the canonical project path.
+This installs one self-contained Node script. It leaves instructions, skills,
+registration and any existing full installation untouched.
+
+```sh
+./install.sh /path/to/app --workflow-only --dry-run
+./install.sh /path/to/app --workflow-only
+node /path/to/app/scripts/devbyalex-linear.mjs --help
+```
+
+Use the same runner in DevByAlex at `knowledge/workflow/linear.mjs`.
+For upgrades supply `--previous-sha256 HEX` from the previously approved
+release. Point both runtimes at the script in their existing entry point.
+See [Linear delivery](knowledge/workflow/linear.md) for the runner contract.
+
+## Full installation
 
 Use Bash, Git and Node.js 22.18 or newer. From a trusted source checkout,
 preview an existing project directory before installing.
@@ -31,14 +46,6 @@ Installing alone leaves project instructions, docs and unrelated skills alone.
 Read [installation and updates](docs/LIVE-SYNC.md) before upgrading a
 legacy install. Commit the project-scoped runtime files together when
 authorized. Both runtimes use the same 36 skills and seven role definitions.
-
-## Issue tracking
-
-AGY projects use [Linear from planning through delivery](knowledge/workflow/linear.md).
-Other projects retain their configured tracker. The same guide applies to
-Claude Code and Codex. The [snapshot checker](knowledge/workflow/linear.mjs)
-validates queue order, promotion candidates and completion evidence offline.
-An authenticated tracker connection is still needed for live work.
 
 ## Existing product
 
