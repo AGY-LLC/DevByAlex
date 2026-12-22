@@ -14,7 +14,8 @@ and use the configured tracker, or the local FEEDBACK inbox if configured.
 
 ## Done when
 
-- On [Linear](../../knowledge/workflow/linear.md) use Triage for new reports.
+- On [Linear](../../knowledge/workflow/linear.md) run `intake`. Default to Open.
+  Use Triage only for missing details. Identify the gaps and move to Open once filled.
   Match the original source and target across migrated records, open PRs,
   parked work and recent releases before filing. Keep routine scan runs with
   the runner. A repeated finding updates the existing issue once.
@@ -36,5 +37,5 @@ and use the configured tracker, or the local FEEDBACK inbox if configured.
 
 ## Hard rules
 
-Triage only. Never silently close an unverified issue, turn a wish into
+Intake only. Never silently close an unverified issue, turn a wish into
 approved work, or publish sensitive details.
