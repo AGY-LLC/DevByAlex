@@ -12,6 +12,10 @@ description: >-
 
 # Issue checker
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Report reproduction evidence to the owner. A verified finding alone does not claim or close a story.
+
+
 ## Goal
 
 Every claim, "this is broken" and "this is fixed" alike, gets a verdict backed

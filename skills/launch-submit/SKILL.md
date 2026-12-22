@@ -10,6 +10,10 @@ metadata:
 
 # launch-submit: Build and submit to TestFlight + Play internal
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Read the current release scope including blocked and parked issues. A failed lookup cannot count as an empty queue.
+
+
 ## Goal
 
 A verified build reaches the requested TestFlight or Play internal track,

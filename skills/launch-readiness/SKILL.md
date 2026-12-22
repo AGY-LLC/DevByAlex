@@ -18,6 +18,10 @@ description: >-
 
 # Launch readiness
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Read the current release scope including blocked and parked issues. A failed lookup cannot count as an empty queue.
+
+
 ## Goal
 
 A go/no-go verdict and a fix queue for the codebase as a launch candidate:

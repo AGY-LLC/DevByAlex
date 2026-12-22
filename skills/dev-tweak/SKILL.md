@@ -10,6 +10,10 @@ metadata:
 
 # dev-tweak: The light lane for low-risk cosmetic changes
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Apply queue references to the same Linear issue. Record local verification without closing the story before delivery.
+
+
 ## Goal
 
 Apply one eligible cosmetic change, or an explicitly requested batch.

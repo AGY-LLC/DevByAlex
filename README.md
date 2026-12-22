@@ -32,6 +32,14 @@ Read [installation and updates](docs/LIVE-SYNC.md) before upgrading a
 legacy install. Commit the project-scoped runtime files together when
 authorized. Both runtimes use the same 36 skills and seven role definitions.
 
+## Issue tracking
+
+AGY projects use [Linear from planning through delivery](knowledge/workflow/linear.md).
+Other projects retain their configured tracker. The same guide applies to
+Claude Code and Codex. The [snapshot checker](knowledge/workflow/linear.mjs)
+validates queue order, promotion candidates and completion evidence offline.
+An authenticated tracker connection is still needed for live work.
+
 ## Existing product
 
 Start with the requested task, for example `$dev-goal fix issue 42` or

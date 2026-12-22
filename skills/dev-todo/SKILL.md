@@ -10,6 +10,10 @@ metadata:
 
 # Implement a planned change
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Apply queue references to the same Linear issue. Record local verification without closing the story before delivery.
+
+
 ## Goal
 
 Apply one eligible change to existing behavior or an explicitly requested

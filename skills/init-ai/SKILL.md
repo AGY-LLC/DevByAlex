@@ -37,6 +37,12 @@ next action. Read applicable project instructions before choosing a mode.
   scratch scripts, `.bak` copies, superseded docs), split into substantial
   work and trivial litter. Check applicable AGENTS.md, CLAUDE.md, README,
   tracker ownership, active PRs, deployment workflows and release rules.
+- **Tracker.** On AGY-LLC repositories establish [Linear](../../knowledge/workflow/linear.md)
+  as the engineering tracker. Verify workspace and team from the approved
+  mapping, confirm repository ID and base, and record the route for both
+  AGENTS.md and CLAUDE.md without exposing private links publicly. For other
+  organizations preserve their choice. Verify a live read from each runtime
+  before enabling a worker. Keep local queue history read-only on Linear.
 - **Classified** as blank (no app code), scaffolded (skeleton and tooling, no
   features), partial (some features or auth) or mature (broad coverage, mostly
   validation and launch work left).

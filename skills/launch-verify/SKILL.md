@@ -10,6 +10,10 @@ metadata:
 
 # launch-verify: Run the acceptance suite against staging and drive it green
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Read the current release scope including blocked and parked issues. A failed lookup cannot count as an empty queue.
+
+
 ## Goal
 
 Verify the approved release scope on the actual staging deployment.
