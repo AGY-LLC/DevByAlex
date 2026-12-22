@@ -34,9 +34,16 @@ function matches(scope, i) {
     && i.repository === scope.repository;
 }
 
+// Legacy Ready records predate these fields. Never ignore contradictory
+// evidence on a later read, even while the same lease is still current.
+function eligible(i) {
+  return i.verifiedScope === true && i.duplicate !== true && i.newScope !== true &&
+    i.independentlyTestable !== false && (i.defect !== true || i.reproduced === true);
+}
+
 function queue(scope, issues) {
   const ready = issues.filter(i => matches(scope, i) && i.state === 'Ready' && clear(i)
-    && i.claim === null && i.openPR === false && i.verifiedScope === true);
+    && i.claim === null && i.openPR === false && eligible(i));
   const age = i => i.migrated ? i.originalCreatedAt : i.createdAt;
   const alarm = i => i.labels.some(l => /^alarm-[123]$/.test(l));
   if (ready.some(i => typeof i.migrated !== 'boolean' || !date(age(i)) ||
@@ -69,13 +76,13 @@ function checkpoint(scope, i, remote) {
   if (remote.pr !== null) links.push({ title: 'PR #' + remote.pr, url: url + '/pull/' + remote.pr });
   return {
     key: JSON.stringify([scope.workspace, i.id, scope.repository, remote.branch, remote.head]),
-    links, executor: remote.executor, checks: remote.checks, next: remote.next
+    links, pr: remote.pr, executor: remote.executor, checks: remote.checks, next: remote.next
   };
 }
 
 function recorded(scope, i, remote, saved) {
   const current = checkpoint(scope, i, remote);
-  return saved?.key === current.key && current.executor === saved.executor &&
+  return saved?.key === current.key && current.pr === saved.pr && current.executor === saved.executor &&
     current.checks === saved.checks && current.next === saved.next && Array.isArray(saved.links) &&
     current.links.every(link => saved.links.some(s => s.url === link.url));
 }
@@ -140,11 +147,11 @@ export function check({ action, scope, issues, batch, evidence, runtime, run, pr
       if (target !== undefined && !present(target)) throw Error('Invalid target');
       return queue(scope, issues).filter(id => target === undefined || id === target);
     case 'start': return one && i.state === 'Claimed' && owns(i, run) &&
-      i.verifiedScope === true && i.openPR === false;
+      eligible(i) && i.openPR === false;
     case 'publish': return one && i.state === 'In Progress' && owns(i, run) &&
-      i.verifiedScope === true && i.pendingDecision === false && revision(i.changeHead) &&
+      eligible(i) && i.pendingDecision === false && revision(i.changeHead) &&
       run.head === i.changeHead && run.testsPassed === true;
-    case 'merge': return one && i.state === 'Ready to Merge' && owns(i, run) &&
+    case 'merge': return one && i.state === 'Ready to Merge' && eligible(i) && owns(i, run) &&
       present(scope.base) && pr?.target === scope.base && checked(i, pr) &&
       remote?.head === pr.head && remote.pr !== null && remote.pr === pr.number &&
       recorded(scope, i, remote, saved);
@@ -210,7 +217,7 @@ export async function claim(scope, id, run, { exclusive, read, write }) {
         !check({ action: 'queue', scope, issues: [current] }).includes(id)) return false;
     await write(id, { state: 'Claimed', claim: { ...run, previous: current.version } });
     const saved = await read(id);
-    return matches(scope, saved) && saved.id === id && clear(saved) && saved.verifiedScope === true && saved.openPR === false &&
+    return matches(scope, saved) && saved.id === id && clear(saved) && eligible(saved) && saved.openPR === false &&
       saved.state === 'Claimed' && present(saved.version) && saved.version !== current.version &&
       saved.claim?.token === run.token && saved.claim.previous === current.version &&
       saved.claim.executor === run.executor && saved.claim.expiresAt === run.expiresAt &&

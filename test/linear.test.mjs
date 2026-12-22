@@ -139,6 +139,13 @@ test('lease and evidence are current at start, publication and merge', () => {
   const merge = { ...task, state: 'Ready to Merge' };
   const saved = gate('checkpoint', merge);
   assert.equal(gate('merge', merge, { pr, saved }), true);
+  for (const patch of [{ verifiedScope: false }, { duplicate: true }, { newScope: true },
+    { independentlyTestable: false }, { defect: true, reproduced: false }]) {
+    assert.deepEqual(gate('queue', { ...ready, ...patch }), []);
+    assert.equal(gate('start', { ...claimed, ...patch }), false);
+    assert.equal(gate('publish', { ...task, ...patch }), false);
+    assert.equal(gate('merge', { ...merge, ...patch }, { pr, saved }), false);
+  }
   assert.equal(gate('merge', merge, { pr }), false);
   for (const patch of [{ liveBase: head }, { number: 7 }, { hold: true }, { approvalsMet: false },
     { checkedHead: main }, { target: 'main' }, { checksPassed: false }])
@@ -155,7 +162,7 @@ test('push checkpoint is idempotent, private, linked and checked against remote 
   assert.equal(gate('resume', { ...task, hold: true }, { saved }), false);
   assert.equal(gate('resume', { ...task, id: 'other' }, { saved }), false);
   assert.equal(gate('resume', task, { saved: { ...saved, links: [] } }), false);
-  for (const patch of [{ branch: 'codex/b' }, { head, liveHead: head }, { pr: 5 }, { next: 'Rebase' }])
+  for (const patch of [{ branch: 'codex/b' }, { head, liveHead: head }, { pr: 5 }, { pr: null }, { next: 'Rebase' }])
     assert.equal(gate('resume', task, { saved, remote: { ...remote, ...patch } }), false);
   for (const patch of [{ head }, { pr: undefined }, { slug: 'other/repo' }, { next: '' }, { repository: '8' }])
     assert.throws(() => gate('checkpoint', task, { remote: { ...remote, ...patch } }));
@@ -204,6 +211,10 @@ test('remote progress is confirmed after ambiguous writes and drift stops the ru
   live = { ...remote, next: 'Resolve findings' };
   await save(upsert);
   assert.equal(writes, 2);
+  live = { ...live, pr: null };
+  await save(upsert);
+  assert.equal(saved.pr, null);
+  assert.equal(writes, 3);
   saved = undefined;
   await assert.rejects(save(async () => {}), /Reconcile/);
   await assert.rejects(save(async (_, note) => { saved = note; live = { ...remote, head, liveHead: head }; }), /Reconcile/);
