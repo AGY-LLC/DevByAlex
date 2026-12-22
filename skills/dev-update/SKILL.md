@@ -15,7 +15,8 @@ instructions and any project-owned follow-up. Never self-update during a build.
 
 ## Done when
 
-- Read `.claude/.devbyalex.json`. A repository name or URL identifies the
+- Read `version` and `source_ref` from `.claude/.devbyalex.json` when present.
+  A repository name or URL identifies the
   source. An old absolute path is only a hint. Prefer an explicit trusted
   checkout. From this skill directory, run
   `node resolve-source.mjs "<app>" "<absolute-checkout>"`. Omit the second
@@ -31,7 +32,9 @@ instructions and any project-owned follow-up. Never self-update during a build.
   preview a first install instead. Never guess ownership.
 - When an update is requested and the preview is clear, repeat without
   `--dry-run`. Verify the installed source ref, review the diff and follow
-  [project delivery](../../knowledge/workflow/delivery.md). Report missing
+  [project delivery](../../knowledge/workflow/delivery.md). Report the old
+  and new versions and commits, including an unchanged result. Flag skill
+  changes that affect work in progress. Report missing
   verify, decisions or secrets setup for additive `init-ai` backfill.
 
 ## Hard rules
