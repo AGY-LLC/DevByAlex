@@ -10,6 +10,10 @@ metadata:
 
 # plan-spec
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Link the spec revision and Alex’s decision to the outcome. Leave rough notes in Draft until Alex opens them.
+
+
 ## Goal
 
 A `docs/SPEC.md` complete enough that the guide, the wireframes and the build

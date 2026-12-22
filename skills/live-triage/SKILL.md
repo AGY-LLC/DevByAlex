@@ -14,6 +14,10 @@ and use the configured tracker, or the local FEEDBACK inbox if configured.
 
 ## Done when
 
+- On [Linear](../../knowledge/workflow/linear.md) use Triage for new reports.
+  Match the original source and target across migrated records, open PRs,
+  parked work and recent releases before filing. Keep routine scan runs with
+  the runner. A repeated finding updates the existing issue once.
 - Check accessible reports and monitoring events since the previous triage.
   Disclose missing access. Compare with open and resolved issues, including
   linked PRs, ownership and Waiting on Alex. Leave parked items alone.

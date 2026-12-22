@@ -10,6 +10,10 @@ metadata:
 
 # plan-guide
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+After spec approval, reconcile existing stories and add only missing outcomes with acceptance criteria and dependencies. Link the guide and decisions.
+
+
 ## Goal
 
 The approved `docs/SPEC.md` turned into an ordered build plan the dev stage

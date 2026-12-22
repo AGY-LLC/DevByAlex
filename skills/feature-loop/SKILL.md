@@ -10,6 +10,10 @@ metadata:
 
 # feature-loop: Build one feature to done
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Keep the same story owner through independent review and corrections. Record the exact tested head and continue through delivery.
+
+
 ## Goal
 
 The feature's card goal is true in the running app, proven by tests that were

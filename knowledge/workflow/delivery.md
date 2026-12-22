@@ -7,6 +7,14 @@ Treat commands such as `/dev-goal` as skill names. In Codex use `$dev-goal`
 and the `dba-<role>` agents. In Claude Code use the slash form and the plain
 role names. Both read the same project files.
 
+## Resolve the tracker
+
+AGY projects use [Linear](linear.md) for engineering work throughout
+planning, delivery and support. Apply that procedure before any queue,
+claim, review, release or completion step, including standalone skills.
+For other projects honor the selected tracker and the project's explicit
+permissions. Local file instructions apply only in local queue mode.
+
 ## Choose one task
 
 - For maintenance, work on the requested issue or bounded change. If asked to
@@ -44,8 +52,10 @@ role names. Both read the same project files.
    If the head changes, recheck. Respect project merge authorization.
 4. Where staging exists, verify CI and deployment separately for the resulting
    staging commit. A successful push or green build alone proves no deployment.
-   Promotion requires separate authorization, review of the entire diff and
-   the project's promotion PR and checks. Never infer production, over-the-air
+   For AGY, standing authorization covers a fully qualified
+   [Linear promotion](linear.md). Other projects require their own
+   authorization. Always review the entire diff and require the project's
+   promotion PR and checks. Never infer production, over-the-air
    publishing, migration or store authorization from permission to merge.
 
 ## Handoff

@@ -5,6 +5,10 @@ Use [project delivery](../.claude/knowledge/workflow/delivery.md) for task
 selection, ownership, review, evidence and release scope. In Claude Code use
 slash commands. In Codex use the same skill names with a dollar sign.
 
+AGY uses [Linear](../.claude/knowledge/workflow/linear.md) for engineering
+intake, approved scope, exclusive claims and delivery. Read it before acting.
+Other projects use their configured tracker.
+
 ## Existing work
 
 Select one eligible issue or requested change with `/dev-goal`. Check the

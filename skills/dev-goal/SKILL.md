@@ -16,6 +16,12 @@ project instructions, STATUS and DECISIONS where present, and relevant ADRs.
 An existing project can use its own tracker and conventions for maintenance.
 Offer `init-ai` when a full workflow is requested and its state is missing.
 
+On Linear projects the owner drives each story through independent subagent
+review, corrections, promotion and verified delivery. Take the next authorized
+step whenever the expected result is established and testable. Escalate only
+a specific decision or action that requires Alex. Recheck eligibility before
+each claim. Use [the Linear procedure](../../knowledge/workflow/linear.md).
+
 ## Decisions
 
 - **One task by default.** Check ownership, related PRs and Waiting on Alex.
@@ -26,8 +32,9 @@ Offer `init-ai` when a full workflow is requested and its state is missing.
   before building new scope. Only Alex may exempt wireframes. Honor existing
   approval requirements during maintenance. Do not restart planning for a
   previously approved fix.
-- **Within an explicit batch**, prioritize eligible bugs by severity, then
-  tweaks and planned changes. For a full build, continue with scaffold,
+- **Within an explicit batch**, use [Linear queue order](../../knowledge/workflow/linear.md)
+  on Linear projects. For a local queue prioritize eligible bugs by severity,
+  then tweaks and planned changes. For a full build, continue with scaffold,
   the approved access posture, missing ADRs, then validation of existing
   features and new work in dependency order. An approved no-account posture
   requires checking any remaining access boundaries and recording the decision,

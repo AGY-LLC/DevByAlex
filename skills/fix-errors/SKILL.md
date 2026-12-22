@@ -11,6 +11,10 @@ description: >-
 
 # Fix errors
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Return evidence to the owning issue. A local fix or staging pass cannot close a delivery issue.
+
+
 ## Goal
 
 Follow [project delivery](../../knowledge/workflow/delivery.md). Limit fixes

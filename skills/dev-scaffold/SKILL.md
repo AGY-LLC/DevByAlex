@@ -33,8 +33,10 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
 - Follow [project delivery](../../knowledge/workflow/delivery.md). Record the
   tracker and integration base. Verify that the remote branches match the
   project's approved branch model.
+- AGY-LLC uses [Linear](../../knowledge/workflow/linear.md). Verify the
+  tracker route, including Waiting on Alex. Skip GitHub issue setup.
 - Provision `waiting-on-alex` only for a GitHub Issues tracker on
-  `github.com` owned by `AGY-LLC` or `alexanderyoza`. Confirm the owner,
+  `github.com` owned by `alexanderyoza`. Confirm the owner,
   that Issues are enabled and that the repository is unarchived from
   repository metadata before any write. Read the label with
   `gh api --hostname github.com repos/OWNER/REPO/labels/waiting-on-alex --jq .name`.
