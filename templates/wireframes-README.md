@@ -1,7 +1,7 @@
 # {{APP_NAME}}: Wireframes
 
 > Written by `/plan-wireframes`, in one of two modes. **GENERATE** (greenfield):
-> low-fidelity Penpot boards per feature. **CAPTURE** (existing app): an inventory
+> real-fidelity Penpot boards per feature. **CAPTURE** (existing app): an inventory
 > of the screens already in the code: no Penpot. Either way it's the artifact each
 > feature is validated against and **part of Alex's approval gate** with the guide.
 
@@ -39,10 +39,10 @@
 
 ## Notes
 
-- Low-fidelity: structure and flow, not pixel polish.
+- Generated boards use the actual tokens, type scale, layout and realistic copy.
 - Non-happy states (empty / loading / error) are included, that's where flows
   break.
-- If `docs/DESIGN.md` exists, these honor its tokens.
+- Generated boards follow `docs/DESIGN.md`. Capture records the existing UI.
 - **The Penpot boards are plan-time intent, refreshed on demand** (see
   `knowledge/workflow/penpot-wireframes.md`): they are built once and updated
   only when Alex asks, so they drift from the shipped UI by design. Dev-stage

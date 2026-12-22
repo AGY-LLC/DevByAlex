@@ -12,7 +12,8 @@ practice:
   domain: engineering
   activities: [init, feature, review]
   matched_skills:
-    - /code-review
+    - /dev-auth
+    - /scout
   use_when: >-
     You're choosing an auth provider, implementing sign-up / login / session
     handling, or reviewing a diff that touches authentication, sessions,

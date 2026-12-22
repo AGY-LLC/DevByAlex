@@ -10,13 +10,20 @@ The app's own guide is authoritative: read the file its root `AGENTS.md` /
 `CLAUDE.md` names (usually `video/MEDIA_HANDLING.md` or `MEDIA_HANDLING.md`)
 before acting. This skill is the generic procedure behind it.
 
+For AGY, private S3 is the permanent home for originals, editable source
+and approved exports. Drive is a temporary handoff. Keep copies until Alex
+explicitly requests their deletion.
+
 ## Preconditions
 
 - `tools/media/` exists (installed by DevByAlex `./install.sh <app> --with-media`)
   and `media.config.json` sits at the repo root. If either is missing, stop
   and say so; do not improvise another storage location.
+- Before creating assets, confirm the guide and configuration name the real
+  repository, project and private storage prefix. Unfilled placeholders or
+  missing access leave setup incomplete. Report what needs configuration.
 - `pnpm -C tools/media install`, then `node tools/media/bin/media.mjs doctor`.
-  Every required check must pass before any upload. A failing `identity` or
+  Every required check must pass before creating or uploading assets. A failing `identity` or
   `list outside project` check means wrong credentials or loose permissions:
   stop and report, never work around it.
 

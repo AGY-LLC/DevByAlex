@@ -13,6 +13,11 @@ description: >-
 
 ## Goal
 
+Follow [project delivery](../../knowledge/workflow/delivery.md). Limit fixes
+to the requested issue or explicit list. Preserve blocked items and ownership.
+Use synthetic inputs and sanitized summaries in tracked findings. Keep raw
+production data in its restricted source.
+
 Drive a list of errors (lint, typecheck, test or build output, or a `FIND-xxx`,
 `LR-xxx` or other IDed fix queue) to zero, one minimal verified fix at a time,
 without cascading regressions. Done means every input item has a terminal
@@ -27,7 +32,7 @@ the main ones".
   disposition of Fixed, Duplicate of FIX-YYY, Invalid (with evidence) or
   Deferred (with the specific blocker: missing access, an ambiguous spec or a
   user decision). Each `### FIX-XXX: title` record, numbered in execution order,
-  gives Source (raw error or the source queue id: `FIND-`, `LR-`, `CRIT-`,
+  gives Source (sanitized error or the source queue id, `FIND-`, `LR-`, `CRIT-`,
   `BUG-` and the like), Disposition, Severity if known, the narrowest Location,
   Symptom, Change (or n/a), Verify (the command actually run and its exit
   status, or n/a), Doc updated (or n/a), Regressions, Depends on, and a Reason

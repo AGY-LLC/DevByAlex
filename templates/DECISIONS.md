@@ -12,14 +12,22 @@ _What this app is for and who it serves, in two or three sentences._
 
 **Done looks like:** _the observable outcomes that mean v1 can ship._
 
+## Project delivery
+
+- Authoritative queue and release filter — _tracker or local queues_
+- Work branch, PR base and required independent review — _link to project policy_
+- Deployment, promotion and release approvals — _link to project policy_
+- Supported surfaces and approved account posture — _scope and ADR links_
+- Media guide — _project path, when applicable_
+
 ## Hard rules
 
 Non-negotiable. A change that would break one stops and goes to Alex.
 
 - No secrets in the repo, logs, docs or test fixtures.
-- Gates are Alex's: spec, guide and wireframe approval, the `staging` to `main`
-  promotion, and the legal and accessibility launch gates. Agents never merge
-  to `main`, self-approve a gate, or submit to a store unasked.
+- Gates are Alex's: spec, guide and wireframe approval, production
+  promotion, and the legal and accessibility launch gates. Follow the project’s merge rules. Never self-approve a gate
+  or submit to a store unasked.
 - The suite is green at every commit. Never skip, weaken or delete a test to
   get there.
 - Authentication's contract (`docs/features/authentication.md`,

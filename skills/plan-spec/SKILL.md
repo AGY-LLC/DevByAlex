@@ -64,11 +64,9 @@ backbone.
   problem, user and launch-success answers, plus what done looks like) and
   any app-specific non-negotiable the user stated added to its Hard rules.
 - **`docs/STATUS.md` is advanced:** the Plan section's `docs/SPEC.md` written
-  row checked, a log line added, and Next action set to
-  `/marketer-brand-generation` when the app is public-facing with no
-  `docs/BRAND.md` (it seeds voice and SEO, and the launch `seo-audit` requires
-  it), otherwise `/plan-guide`. The user is told the spec needs their approval
-  and what comes next.
+  row checked and Next action set to Alex's spec review. After approval,
+  route public-facing products without a brand to `/marketer-brand-generation`,
+  then `/plan-guide`. Otherwise continue to the guide.
 
 ## Decisions (and why)
 

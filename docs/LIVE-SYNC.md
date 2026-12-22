@@ -1,68 +1,53 @@
-# How DevByAlex skills stay current
+# Project installation and updates
 
-> DevByAlex is **fully self-contained**. Every skill and every best-practice
-> playbook is a committed copy in the repo: nothing is served live from an
-> external brain. This records what ships, where it comes from, and how an edit
-> propagates to onboarded apps.
+The source checkout holds the installer. Projects carry committed copies
+of the skills, templates, agents and engineering guidance for a known
+revision. Updates are deliberate, separate from feature work.
 
-DBA = **DevByAlex** (this repo, `AGY-LLC/DevByAlex`).
+| Location | Ownership |
+|---|---|
+| `.claude/{skills,agents,knowledge,templates}` | Managed package entries listed in `.claude/.devbyalex.json` |
+| `.agents/skills/<name>`, `.agents/knowledge`, `.agents/templates` | Relative links to the shared files for [Codex skills](https://learn.chatgpt.com/docs/build-skills) |
+| `.codex/agents/dba-*.toml` | [Codex role definitions](https://learn.chatgpt.com/docs/agent-configuration/subagents) pointing to the same instructions |
+| `tools/media` | Managed only after explicit opt-in |
+| Project docs, verification skill, instructions, media configuration, guide and TypeScript presets | App-owned, retained on update and uninstall |
 
-This used to be a two-tier model where the reused skills were served *live* from
-the BuildsByAlex (BBA) MCP brain via thin stubs. **That brain is decommissioned.**
-There are no live stubs and no runtime dependency on any MCP: everything is
-vendored. The old `live-stubs/` directory and `sync/gen-live-stubs.sh` are gone.
+Preserve symlinks in your checkout. Use `--symlink` only for local development.
+That mode links package files to the source checkout and retains that choice
+on update. For a legacy linked install, the installer checks each link
+against the original source path and revision before migrating it. A
+changed target stops the update. Uninstall before switching modes.
 
----
+## Update one project
 
-## What ships (all vendored, all committed)
+Keep local checkout paths outside Git. The stamp records repository identity,
+the full source commit and hashes of managed files. An archive without Git history or a
+checkout with local package changes records an unknown revision. Use a clean reviewed checkout for
+a reproducible update. A version number alone cannot identify a commit.
 
-| What | Lives in this repo as | Installed into an app as | Updates |
-|---|---|---|---|
-| **All skills**, the workflow stages (`init-ai`, `plan-*`, `dev-*`, `launch-*`) and the supporting skills they call (`scout`, `fix-errors`, `issue-checker`, `test-suite-developer`, `staging-smoke-test`, `launch-readiness`, `prose-check`, `seo-audit`, `accessibility-critique`, `ios-audit`, `create-demo`, `marketer-brand-generation`, `marketer-copywriting`), plus agents | `skills/`, `agents/` | a committed copy in `<app>/.claude/` | manual re-vendor |
-| **Best-practice knowledge** (playbooks, stack notes, checklists) | `knowledge/` | a committed copy in `<app>/.claude/knowledge/` | manual re-vendor |
-| **Doc templates** (`STATUS`, `SPEC`, `DECISIONS`, `adr/`, …) | `templates/` | stamped into `<app>/docs/` by `init-ai` | per-project, not shared |
-| **TypeScript checks** (opt-in compiler preset and ESLint config fragment) | `templates/quality/` | copied to `<app>/config/devbyalex/` with `--with-typescript-checks` | app-owned, changed through project review |
-| **Media toolkit** (opt-in: S3 filing, verified transfers, run manifests, render integration) | `tools/media/` | a committed copy at `<app>/tools/media/` with `--with-media` | manual re-vendor (remembered in the stamp) |
-| **Project state** (`docs/STATUS.md`, …) | Not applicable | local to the app | per-project, never shared |
+Use [dev-update](../skills/dev-update/SKILL.md) or, from the trusted checkout
+at the verified revision, run
 
-`install.sh` copies `skills/`, `agents/`, `templates/`, and `knowledge/` into
-`<app>/.claude/`. A clone or CI checkout of an onboarded app therefore carries the
-**entire** workflow with no network dependency: no MCP, no token, no brain.
-
-## Why everything is committed (not served live)
-
-- **"Part of the project" beats "served live."** A committed copy travels with the
-  repo, so a clone or unattended CI run carries the exact workflow it was built
-  against and can load every stage without anything being reachable.
-- **Reproducibility.** A skill change served live could shift an app's behavior
-  non-reproducibly between runs. Local copies pin the workflow to a known version
-  (stamped in `.claude/.devbyalex.json`).
-- **Resilience.** When the upstream brain went away, nothing in an onboarded app
-  broke, because nothing depended on it at run time. That is the whole point.
-
-The trade-off of copies is that an upstream improvement doesn't reach an app until
-it's re-vendored. That cost is one command (below), and the propagation is
-**deliberate, never automatic**, so an autonomous build can't shift underfoot.
-
-## The update pipeline
-
-```
-  edit a skill / playbook in this repo ─► commit ─► (per app)  install.sh <app> --update
-                                                    (all apps)  install.sh --update-all
-        each app's .claude/ skills+agents+templates+knowledge re-vendored to the
-        new version; .claude/.devbyalex.json restamped; docs/STATUS untouched
+```sh
+./install.sh /path/to/app --update --dry-run
+./install.sh /path/to/app --update
 ```
 
-The stamp records the version + git ref each app was vendored from, so an update
-reports `old_ref -> new_ref`, and `--update-all` finds every onboarded app via the
-local `.onboarded-apps` registry. `/dev-update` is the in-app skill that runs the
-same re-vendor for the current app.
+Review conflicts and app-owned instructions before applying. A conflict stops
+the project plan before writing. Resolve any conflicting paths before retrying. Preserve local changes before reconciling a
+collision. The installer never recursively removes extra files. Review old
+Codex copies and retired commands separately where ownership is unknown.
+A legacy stamp needs source history for comparison. For a missing stamp,
+preview an initial install and reconcile unowned files first. Never infer
+ownership from the presence of a runtime directory.
 
-## Updating the borrowed skills / knowledge themselves
+An older media installation receives a missing config and guide on its first
+upgrade. Use an existing root or `video/MEDIA_HANDLING.md` guide in preference
+to a new one. Replace configuration placeholders and verify access with
+`node tools/media/bin/media.mjs doctor` before making or filing assets.
 
-Some skills (`scout`, `seo-audit`, `marketer-*`, …) and the `knowledge/` were
-originally sourced from the broader skill library and the BBA brain repo; they're
-now native copies in this repo. To refresh them, copy the newer bodies into
-`skills/` / `knowledge/`, commit, then push to apps with the update pipeline
-above. There is no generator step and no live tier to keep in
-sync: what's in the repo is the source of truth.
+The ignored `.onboarded-apps` registry is local to a source checkout.
+`./install.sh --update-all --dry-run` previews registered directories.
+Only an explicit bulk request authorizes `./install.sh --update-all`.
+Each project is planned separately. Uninstall removes its registration.
+Review changes under each project's own delivery rules.

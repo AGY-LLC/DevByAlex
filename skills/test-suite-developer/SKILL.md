@@ -98,7 +98,7 @@ percentage is not the measure.
 - **Untestable code is a finding.** Why: contorting a test around heavy mocks
   or private access hides a design problem.
 - **Project conventions win** (framework, layout, stub modes, DB strategy,
-  lint, `CLAUDE.md` testing notes): read a nearby test first.
+  lint, applicable AGENTS.md and CLAUDE.md testing notes): read a nearby test first.
 
 ## Hard rules
 

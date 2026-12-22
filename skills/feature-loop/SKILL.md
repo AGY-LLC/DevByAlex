@@ -1,6 +1,6 @@
 ---
 name: feature-loop
-description: "The DevByAlex per-feature build engine. Use to build one specific feature from docs/features/, or as the unit dev-goal dispatches per feature. Takes the card's goal to done: tests written blind from the card, the code built, feature and whole-codebase validation clean, the auth regression suite green, UI vetted by design-critic from screenshots, golden-path E2E green, ADR and STATUS current, pushed to the working branch. How it gets there is its call within the decisions and hard rules."
+description: "Build or validate one approved feature from its card, run independent feature and integration checks, and hand off review evidence."
 argument-hint: "[feature id or slug from docs/features/: e.g. 03-billing]"
 license: MIT
 metadata:
@@ -16,12 +16,13 @@ The feature's card goal is true in the running app, proven by tests that were
 written from the card rather than the code, and the codebase is no worse for
 it. `dev-goal` dispatches this once per feature; it can also run by hand.
 
-Before starting: the approval gates are met and **Scaffold** and
-**Authentication** are done (else route to the earlier stage), and the feature
-has an ADR (else route to `/plan-guide adr-backfill`). Read the card, its ADR,
+Read [project delivery](../../knowledge/workflow/delivery.md). Confirm approval
+gates, scaffold and the applicable access checks, including any recorded
+no-account decision. Require a feature ADR or route to
+`/plan-guide adr-backfill`. Read the card, its ADR,
 `docs/DECISIONS.md`, `docs/features/authentication.md`, `docs/adr/auth.md`, the
-guide section, the feature's wireframes and `docs/STATUS.md`. Mark the row
-in-progress.
+guide section, any applicable wireframes and `docs/STATUS.md`. Return status
+changes to the coordinator.
 
 ## Done when
 
@@ -34,7 +35,7 @@ All four gates hold on the same commit:
 2. **Feature validation clean.** `feature-validator` finds nothing open in the
    feature's code.
 3. **Integration validation clean.** `integration-validator` passes on the
-   whole suite and repo, including the stable auth regression command(s)
+   whole suite and repo, including applicable access regression checks
    recorded in `docs/features/authentication.md`. Every new protected
    operation has allow and deny tests for its roles or policies, and a
    changed auth flow or boundary re-runs its auth E2E flow.
@@ -53,12 +54,10 @@ All four gates hold on the same commit:
      stale fixtures, `.bak`/`.old` copies and superseded doc fragments this
      work left are removed; anything recorded as kept (an ADR entry or a
      `docs/DECISIONS.md` line) stays.
-   - STATUS shows the row's step columns ✅ (E2E `n/a` where there's no
-     user-facing flow) and the row done, with a log line, reconciled per
-     `../../knowledge/workflow/doc-maintenance.md`, and `## Next action` names
-     the next feature (or `/launch-observability`).
-   - The work is committed and pushed to the working branch with the suite
-     green.
+   - Return the proposed STATUS row, next action and
+     [handoff](../../knowledge/workflow/delivery.md#handoff). The coordinator
+     reconciles STATUS once. Distinguish a verified feature from a merged
+     or deployed feature.
 
 A finding at any gate is a loop-back, not a stop: capture it as a failing
 test, fix it (`fix-errors` drives the queue to zero), and re-run that gate. An
@@ -84,9 +83,9 @@ integration fix that reopens the feature re-runs gate 2.
   carries it with "don't repeat completed searches unless the evidence appears
   incorrect or insufficient" (`../../knowledge/workflow/model-routing.md`).
   Why: the strong tier should verify, not re-search.
-- **One working branch, no per-feature branch or PR.** Use the branch you're
-  on or the one `dev-goal` passed. Why: the green suite is the gate, and a PR
-  per feature piles up unreviewed.
+- **Review and delivery.** Follow the project's PR process. If a validator
+  cannot delegate the scout review, the coordinator arranges independent
+  review and supplies the evidence before accepting the verdict.
 - **Penpot is not touched while building** (`../../knowledge/workflow/penpot-wireframes.md`).
   Why: Penpot writes need a live browser tab, which would stop unattended runs
   finishing UI work; the text screen inventory carries current state instead.

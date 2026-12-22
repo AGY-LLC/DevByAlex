@@ -9,6 +9,10 @@ The one authoritative guide for <project>'s images, video and audio. Read it
 before you create, retrieve, transform, or upload project media. Design and
 voice rules stay in the app's design and brand docs.
 
+AGY keeps originals, editable source and approved exports in private S3.
+Google Drive is for temporary handoffs only. Keep handoff copies unless
+Alex explicitly requests deletion.
+
 ## Where media lives
 
 | Where | What |
@@ -28,7 +32,7 @@ approval for the exact sha256.
 ```bash
 pnpm -C tools/media install
 alias media="node tools/media/bin/media.mjs"
-media doctor          # must pass before any upload
+media doctor          # must pass before creation or upload
 ```
 
 Credentials: an AWS SSO profile on a person's machine; a worker role, or the

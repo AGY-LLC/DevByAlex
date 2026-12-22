@@ -1,6 +1,6 @@
 ---
 name: plan-guide
-description: "Stage 2 of the DevByAlex plan phase. It expands an approved docs/SPEC.md into a granular implementation guide. Authentication is the first and most important feature after scaffold: it always gets a dedicated docs/features/authentication.md contract and docs/adr/auth.md before ordinary product features. For every feature, write the end goal and outcome-based done-when list in its card and the decisions that bound it in its ADR, then order dependencies as scaffold, authentication, and the rest. Emits docs/IMPLEMENTATION_GUIDE.md, feature cards under docs/features/, ADRs under docs/adr/, and seeds STATUS. The 'adr-backfill' mode writes missing records for an existing repo. Use after spec approval, when asked to expand the spec, plan the build order, or backfill ADRs."
+description: "Stage 2 of the DevByAlex plan phase. It expands an approved docs/SPEC.md into a granular implementation guide. The chosen access posture gets a dedicated docs/features/authentication.md contract and docs/adr/auth.md before ordinary product features. For every feature, write the end goal and outcome-based done-when list in its card and the decisions that bound it in its ADR, then order dependencies as scaffold, authentication, and the rest. Emits docs/IMPLEMENTATION_GUIDE.md, feature cards under docs/features/, ADRs under docs/adr/, and seeds STATUS. The 'adr-backfill' mode writes missing records for an existing repo. Use after spec approval, when asked to expand the spec, plan the build order, or backfill ADRs."
 argument-hint: "[optional: specific area to expand, or 'adr-backfill' for an existing repo]"
 license: MIT
 metadata:
@@ -28,7 +28,7 @@ ADRs say what must be true and why, never how; the builder chooses the rest.
 - **Authentication has its contract:** `docs/features/authentication.md` from
   `../../templates/auth-feature-card.md`, filled from the spec's auth
   decisions in every section the template has, and `docs/adr/auth.md` seeded.
-  It is built by `dev-auth`, not the generic loop.
+  Use `dev-auth` for applicable identity features.
 - **Every other feature has a card and an ADR** with the same number and
   slug: `docs/features/<NN>-<slug>.md` from `../../templates/feature-card.md`
   and `docs/adr/<NN>-<slug>.md` from `../../templates/adr-feature.md`. Each
@@ -44,14 +44,15 @@ ADRs say what must be true and why, never how; the builder chooses the rest.
   `../../templates/IMPLEMENTATION_GUIDE.md`: build order with its rationale,
   a link to every card, every cross-cutting concern the template lists, and
   the stack decisions (Alex's defaults unless the spec forces otherwise). It
-  states that every later feature's integration validation reruns the stable
-  auth regression suite and checks `docs/adr/auth.md`.
+  states that every later feature's integration validation reruns the applicable
+  access regression checks and checks `docs/adr/auth.md`.
 - **`docs/STATUS.md` is seeded:** one Features row per feature in build order,
   all steps `⬜` (authentication keeps its own Dev row); the Plan section's
   `docs/IMPLEMENTATION_GUIDE.md` written row checked, and Feature ADRs seeded
-  checked only when auth and every feature have their ADR; Next action
-  `/plan-design`. The user is told the guide needs their approval before dev,
-  and that `/plan-design` then `/plan-wireframes` come next.
+  checked only when the access decision and every feature have an ADR.
+  Route new UI to `/plan-design`, existing screens to `/plan-wireframes capture`,
+  and headless projects to Alex for a wireframe exemption. Name outstanding
+  spec, guide and wireframe approvals.
 
 ## Decisions (and why)
 
@@ -72,11 +73,10 @@ ADRs say what must be true and why, never how; the builder chooses the rest.
 - **Tables, routes, components and file layout the spec doesn't force are
   left to the builder,** who records any material choice. Why:
   over-specifying here stops a capable agent finding the better design.
-- **Build order is scaffold, authentication, core jobs, supporting features,
-  nice-to-haves,** highest-risk and most-depended-on first within each.
-  Authentication always comes right after scaffold and gets the deepest
-  initial validation. Why: every later feature sits on it and reruns its
-  regression suite.
+- **Build order.** Scaffold, approved access boundaries, core jobs,
+  supporting features and optional work. For a recorded no-account decision,
+  document remaining service or operator checks and omit user login tasks.
+  For identity features validate the applicable auth suite before later work.
 - **`adr-backfill` mode** (an existing repo, often found by `init-ai`, whose
   features lack decision records) blocks feature work until done, because
   without records the validators can't tell a gap from a choice. It touches

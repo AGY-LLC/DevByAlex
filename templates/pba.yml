@@ -15,9 +15,9 @@
 # remove `marketing` if this isn't a user-facing product.
 #
 # ── Branching ────────────────────────────────────────────────────────────────
-#   main     = production, protected, intentional (deploys to prod)
-#   staging  = the working line; all dev happens here / on branches off it,
-#              deploys to the staging environment; promoted to main when prod-ready
+#   main     = protected production branch in this example.
+#   staging  = integration via reviewed topic PRs when the project uses it.
+#              Adapt both caller triggers to the approved project branches.
 #
 # Scaffold note: components/gates/ci below run green immediately. The deploy
 # `targets` + `deploy` chains are stubbed, fill in domains / Vercel project IDs
@@ -73,9 +73,9 @@ gates:
     setup: none
     install: false
     run: |
-      files=$(git ls-files -- verification-artifacts/ docs/acceptance-runs/ docs/visual-qa/) || exit 1
+      files=$(git ls-files -- verification-artifacts/ docs/acceptance-runs/ docs/visual-qa/ .media/) || exit 1
       if [ -n "$files" ]; then
-        printf 'Save verification evidence as a CI artifact or in ignored local storage. Remove these tracked files:\n%s\n' "$files" >&2
+        printf 'Keep verification artifacts and local media state out of Git. Remove these tracked files:\n%s\n' "$files" >&2
         exit 1
       fi
   local-env-files:

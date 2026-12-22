@@ -7,7 +7,7 @@ updated: 2026-12-05
 ---
 # Code Review Methodology
 
-This is the lens I want applied when reviewing a diff, a PR, or a module: not "does it look fine," but "what breaks?" It mirrors how my `/code-review` and `/scout` skills work.
+This is the lens I want applied when reviewing a diff, a PR, or a module: not "does it look fine," but "what breaks?" Use this checklist for a focused review and `/scout` for a broader audit.
 
 ## Stance
 

@@ -15,12 +15,10 @@
 
 ## Build order (dependencies first)
 
-1. **Scaffold**: baseline (`/dev-scaffold`).
-2. **Authentication**: `/dev-auth`, built from
-   `docs/features/authentication.md` and governed by `docs/adr/auth.md`.
-   Password is app-specific, not assumed. This gets exhaustive initial
-   validation and its stable regression suite is rerun after every later
-   feature.
+1. **Scaffold** with `/dev-scaffold`.
+2. **Access** per `docs/features/authentication.md` and `docs/adr/auth.md`.
+   Validate required identity features through `/dev-auth`. For an approved
+   no-account posture document the remaining boundaries and regression tests.
 3. _Feature: `docs/features/03-…md`_
 4. _…_
 

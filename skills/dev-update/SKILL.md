@@ -1,54 +1,43 @@
 ---
 name: dev-update
-description: "Re-vendors the latest DevByAlex (skills, agents, templates, knowledge/) into the current app's .claude/ with install.sh --update, using the .claude/.devbyalex.json stamp to find the checkout, and reports old to new version. Never touches docs/ or non-managed .claude entries. Use when the user says 'update the workflow', 'pull the latest DevByAlex skills' or 'refresh the skills', or after DevByAlex improved and an onboarded app is stale."
-argument-hint: "[optional: path to the DevByAlex checkout, if the stamp is missing]"
+description: "Preview and refresh one project's installed DevByAlex files from a verified local source checkout. Use for workflow updates and drift checks."
+argument-hint: "[absolute path to a trusted DevByAlex checkout]"
 license: MIT
-metadata:
-  author: alex-yoza
-  version: "0.2.0"
 ---
 
-# dev-update: Re-vendor the latest DevByAlex into this app
+# Update DevByAlex
 
 ## Goal
 
-The current app's DevByAlex-managed files in `.claude/` match the latest
-DevByAlex, and the user knows which version it moved from and to. The
-workflow is vendored (committed copies) so a clone or CI checkout carries it
-with no external brain or MCP; the cost is that an upstream improvement only
-reaches an app when it is re-vendored, which is what this does.
+Update only the requested project's managed files from an identified,
+reviewed revision. Report the old and new commits, local conflicts, outdated
+instructions and any project-owned follow-up. Never self-update during a build.
 
 ## Done when
 
-- The DevByAlex checkout is found from `.claude/.devbyalex.json`
-  (`source_path`, with `source_ref` / `version` as the current lineage), or
-  from the argument or the user when the stamp is missing (the app predates
-  stamping).
-- The checkout was refreshed with `git -C "<source_path>" pull --ff-only`, or,
-  when that fails (local edits, detached, offline), used as-is with the ref
-  noted.
-- `"<source_path>/install.sh" "<app-root>" --update` ran: it re-syncs only
-  managed files, prunes ones this version no longer ships, rewrites the stamp
-  and prints `old_ref -> new_ref`.
-- The report gives the old and new version (or says it was already current),
-  flags skill changes that could shift an in-flight build, and, if
-  `docs/secrets.manifest.json` is missing, flags the one-time passworder
-  migration (`knowledge/stack/secrets-passworder.md`, run through
-  `/init-ai`'s additive backfill); if `docs/DECISIONS.md` has no
-  `## Hard rules` section or `.claude/skills/verify/` is missing, it flags
-  that `/init-ai` should be re-run to backfill them.
-
-## Decisions (and why)
-
-- **Manual and per app only; goal runs never self-update.** Why: a build
-  should not shift underfoot mid-run. Updating every onboarded app is the
-  operator command `install.sh --update-all`, not this skill.
-- **The secrets migration is flagged, never run here.** Why: it registers the
-  project and imports env files, which needs a deliberate step.
+- Read `version` and `source_ref` from `.claude/.devbyalex.json` when present.
+  A repository name or URL identifies the
+  source. An old absolute path is only a hint. Prefer an explicit trusted
+  checkout. From this skill directory, run
+  `node resolve-source.mjs "<app>" "<absolute-checkout>"`. Omit the second
+  argument only to validate a legacy local path. Verify trust independently
+  before executing anything there. A matching remote alone cannot establish it.
+- For latest, on a clean local `main` run `git fetch origin main` then
+  `git merge --ff-only FETCH_HEAD`. Confirm HEAD equals the fetched commit.
+  For an explicitly pinned update confirm HEAD equals the reviewed full SHA.
+  Re-run the resolver and record the revision before using the installer.
+- Run `./install.sh "<app>" --update --dry-run` from that checkout. Resolve
+  conflicts and compare changed app-owned instructions, verify skill and
+  retired runtime copies separately. If the stamp is missing, report it and
+  preview a first install instead. Never guess ownership.
+- When an update is requested and the preview is clear, repeat without
+  `--dry-run`. Verify the installed source ref, review the diff and follow
+  [project delivery](../../knowledge/workflow/delivery.md). Report the old
+  and new versions and commits, including an unchanged result. Flag skill
+  changes that affect work in progress. Report missing
+  verify, decisions or secrets setup for additive `init-ai` backfill.
 
 ## Hard rules
 
-The hard rules in `docs/DECISIONS.md` apply, plus:
-
-- Never force the checkout pull.
-- Never touch `docs/`, `STATUS.md` or a `.claude` entry DevByAlex doesn't own.
+Stop on a failed refresh, dirty source, unverified revision or unresolved
+collision. Never force a pull, replace app-owned docs or run a bulk update.

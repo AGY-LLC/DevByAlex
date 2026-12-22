@@ -15,9 +15,10 @@ metadata:
 A runnable, linted, tested skeleton with the right topology, branch model and
 deploy pipeline, so authentication and features build on solid ground instead
 of bootstrapping structure mid-feature. Runs once: if **Dev → Scaffold** is
-checked, route to `/dev-auth` or the feature loop instead.
+checked, consult the approved access decision and continue with the next
+applicable check.
 
-Before starting: the spec, guide and wireframe gates are checked in
+Before starting: the spec and guide are approved and the wireframe gate is approved or explicitly exempted by Alex in
 `docs/STATUS.md` (else stop: the dev stage is blocked). Read the guide's stack
 decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
 `../../knowledge/practices/data-modeling.yaml`, `project-kickoff.yaml` and
@@ -29,7 +30,19 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   lint, and compiler configuration where applicable. TypeScript workspaces
   use the [DBA presets](../../knowledge/practices/README.md) or existing
   equivalent checks through the project's own configs and scripts.
-- The remote branches reflect the project's approved branch model.
+- Follow [project delivery](../../knowledge/workflow/delivery.md). Record the
+  tracker and integration base. Verify that the remote branches match the
+  project's approved branch model.
+- Provision `waiting-on-alex` only for a GitHub Issues tracker on
+  `github.com` owned by `AGY-LLC` or `alexanderyoza`. Confirm the owner,
+  that Issues are enabled and that the repository is unarchived from
+  repository metadata before any write. Read the label with
+  `gh api --hostname github.com repos/OWNER/REPO/labels/waiting-on-alex --jq .name`.
+  If absence is confirmed and creation is authorized, run
+  `gh label create waiting-on-alex --repo github.com/OWNER/REPO --color D4C5F9 --description 'Needs Alex to review, decide, or add context'`.
+  Read the label back, including when another process created it first.
+  Preserve existing labels, issues and assignees. Report missing access
+  or an unverified label as a blocker.
 - Each workspace starts and has a passing example test. Validate configuration
   when it reads environment variables and document the variable names. The
   default Next.js `web/` app organizes code in `app/`, `components/`,
@@ -54,10 +67,11 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   locally and the project's CI runs them. For Pipeline by Alex, use
   `../../templates/pba.yml` with the real components, repository checks,
   test environment, targets, and per-branch chains. The thin caller is
-  `../../templates/ci-caller.yml`. Inspect the plan with `pba plan` for the
+  `../../templates/ci-caller.yml`. Pin both the workflow and interpreter
+  to the same reviewed PBA SHA. Inspect the plan with `pba plan` for the
   project's PR and push refs. Each Vercel project managed by PBA has
   `vercel.json` `"git": {"deploymentEnabled": false}`. Enable deploy targets
-  as their secrets become available.
+  only when approved and configured. Verify an actual deployment separately from CI.
   Approved private repositories can pilot pull request checks using
   `../../templates/ci-laptop-caller.yml` as `.github/workflows/ci.yml`.
   Replace each `{{PBA_SHA}}` with the same reviewed PBA commit and allow that
@@ -78,15 +92,15 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   slot for a longer check. Follow the [PBA runner guide](https://github.com/AGY-LLC/PipelineByAlex/blob/main/docs/usage.md#automatic-github-hosted-fallback).
   Compare CI time and estimated hosted cost for the same revision with the
   laptop available and with hosted fallback before enabling a required check.
-- `CLAUDE.md` documents the workspace layout and conventions. Next.js
-  workspaces keep their generated `AGENTS.md` block committed and imported
-  from `CLAUDE.md` with `@AGENTS.md`.
+- Keep shared project conventions in AGENTS.md. Preserve generated Next.js
+  instructions and existing user rules. Import shared guidance from CLAUDE.md
+  where appropriate, avoiding cycles.
 - `docs/adr/scaffold.md` records the topology and what it ruled out, the
   branch model, any stack pick that diverged from the defaults, and anything
   skipped as `O`-entries, with a one-line pointer in `docs/DECISIONS.md`.
-- STATUS shows **Dev → Scaffold** checked with a log line (branch, commit,
-  workspaces), `## Next action` is `/dev-auth`, and the work is pushed to the
-  project's working branch.
+- Return the [handoff](../../knowledge/workflow/delivery.md#handoff) to the
+  coordinator. Recommend `/dev-auth` only where identity is required. For
+  approved no-account projects, verify remaining boundaries before features.
 
 ## Decisions (and why)
 
@@ -106,9 +120,8 @@ decisions, the spec (user-facing? mobile?), `docs/DECISIONS.md`, and
   (mobile shipping independently of web, sockets, queues, long jobs that fit
   Fly better than Vercel functions). Why: one deployable is simpler, and
   splitting later is additive.
-- **Default branch model.** The initial commit establishes `main` for
-  production. Development happens on `staging` or the working branch passed
-  to `dev-goal`. Production moves through reviewed promotions.
+- **Branch model.** Record the project-approved PR base, independent review,
+  required checks, deployment and promotion policy. Use a topic branch.
 - **Default stack** unless the guide decides otherwise: TypeScript pinned to
   6.0.x (`typescript@~6.0`), Next.js 16 with Cache Components per
   `../../knowledge/stack/nextjs.md`, Expo SDK 58, Zod at boundaries, thin

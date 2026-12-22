@@ -1,7 +1,7 @@
 ---
 name: launch-submit
 description: "Builds and submits the React Native app to TestFlight and Google Play internal testing. Use only when the user explicitly says 'submit to the stores', 'ship to TestFlight', 'push to Play internal testing', 'eas submit', 'run the release lane' or 'deliver the build'; never on a schedule. Detects Expo (EAS) or bare RN (Fastlane), then hard-preflights: audits clean, legal and accessibility gates signed off, acceptance green, store assets present, version and build bumped. Records the submission in STATUS. Never promotes to production; that stays Alex's call."
-argument-hint: "[optional: target: ios | android | both (default both); --dry-run to preflight without submitting]"
+argument-hint: "[authorized store targets, ios | android | both] [--dry-run for preflight only]"
 license: MIT
 metadata:
   author: alex-yoza
@@ -12,33 +12,43 @@ metadata:
 
 ## Goal
 
-A green, compliant React Native build is on **Apple TestFlight** and **Google
-Play internal testing** in one gated run, with the human steps that remain
+A verified build reaches the requested TestFlight or Play internal track,
+with the remaining human steps
 spelled out. Runs only when the user explicitly asks ("submit to the stores",
 "ship to TestFlight", "push to Play internal", "eas submit", "run the release
 lane", "deliver the build"). `--dry-run` reports go or no-go per gate and
-builds nothing, so it is safe any time.
+builds nothing. Resolve the supported targets from the project. Require
+explicit authorization for each selected store before submitting.
 
 ## Done when
 
 - **Preflight passed**, every gate confirmed before anything irreversible:
   - STATUS hard gates *Legal & compliance passed* and *Accessibility (WCAG 2.2
     AA) passed* are checked by Alex;
-  - no open entries in `docs/BUGS.md` or `docs/TWEAKS.md`;
+  - check the [release scope](../../knowledge/workflow/delivery.md#release-scope)
+    again. No open bugs, tweaks or TODOs may remain in scope, including
+    blocked items. An unavailable tracker leaves preflight pending.
   - `launch-readiness` is clean and current (run it if stale);
-  - `ios-audit` / `launch-compliance` predict no App Review or Play policy
-    rejection (run `ios-audit` if stale);
-  - the **Acceptance suite passed against staging** row is checked, from a real
-    `/launch-verify` run, with any `[manual]` or `[skipped]` surfaces named;
-  - `store/ios/` and `store/android/` from `launch-store-assets` exist for the
-    targets with complete `metadata.json`;
+  - review the applicable store requirements with `launch-compliance` and,
+    for Apple submissions, a current `ios-audit`.
+  - confirm **Acceptance suite passed against staging** against the exact
+    candidate. Check the actual CI, deployment, required surface results,
+    manual sign-offs and linked [staging evidence](../launch-verify/evidence.md).
+    Re-run `check-evidence.mjs` with current counts. Missing, skipped,
+    partial or stale evidence blocks submission even if STATUS is checked.
+  - verify applicable visual QA, smoke and readiness checks and the target
+    store's `metadata.json`. For AGY, verify approved S3 exports against the
+    manifest. Use only the requested supported stores.
   - marketing version and build numbers are bumped, consistent across
-    platforms and not already used on either store;
-  - signing credentials, the ASC API key and the Play service-account JSON are
-    reachable from the environment or secret store.
+    selected platforms and unused on each target store.
+  - required signing credentials and API access for each selected target
+    are available via the approved release environment.
   A failed gate ends the run with a report naming it; a missing secret is
   named, never worked around.
-- **Built** with the store profile for each target: EAS (`eas build`,
+- Follow the project's approved store workflow first. A web deployment,
+  over-the-air update and signed store release require separate authorization.
+  If the project has no dedicated workflow, use the following fallback only
+  for explicit store submissions. Build with EAS (`eas build` with the
   store-submission profile) when `eas.json` or Expo config exists, else
   Fastlane (`gym`/`build_app` for iOS, `gradle bundleRelease` AAB for
   Android). A failed build stops the run. With neither EAS nor Fastlane set up,
@@ -48,7 +58,7 @@ builds nothing, so it is safe any time.
   Android to the `internal` track (`eas submit` or `supply`), store metadata
   uploaded where the lane supports it or flagged for a manual paste, and
   store-side processing notes surfaced.
-- STATUS has **Launch → Submitted to TestFlight + Play internal (manual)**
+- STATUS has **Launch → Internal delivery recorded**
   checked with version, build numbers, date and build links, plus a log line;
   material decisions are in `docs/DECISIONS.md`.
 - The report lists what stays human: export compliance, tester invites,

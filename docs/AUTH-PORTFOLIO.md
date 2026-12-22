@@ -18,7 +18,7 @@ screen is not. Each decision must record why it fits, how identities are
 provisioned, what account management and authorization exist, and when to
 revisit it.
 
-## Current matrix
+## Historical snapshot from July 26, 2026
 
 | App | Account posture | Sign-in methods and password posture | Account management | Authorization | Governing record | Baseline status |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ revisit it.
 | passworder | No product accounts; local single-operator tool | No interactive login. Local stdio process runs under Alex's OS user; a 1Password service account authenticates outbound vault access. | None | Local process/filesystem boundary plus provider-specific service credentials | `passworder/docs/adr/auth.md` | Explicit N/A for end-user auth. Remote or multi-user transport remains intentionally omitted. |
 | Nisatsu Journal | Public readers with no accounts; one operator-only admin identity | Auth.js Google OAuth for one verified allowlisted admin; no password | Google-managed recovery; no local sign-in-method or reader-account management | Exact single-admin allowlist; no roles or multi-tenancy. Cron publishing uses a separate bearer. | `nisatsu-journal/docs/adr/auth.md` | Explicit. Reader accounts are consciously omitted. |
 
-## Required follow-up decisions
+## Follow-ups identified during that audit
 
 1. Goal Planner: implement D9 by replacing the public existing-email signup
    response with the neutral safe-response contract and close the new feature
@@ -41,5 +41,6 @@ revisit it.
 2. HousingByAlex: choose the provider and finalize password, recovery, linking,
    role administration, and account-management behavior before `/dev-auth`.
 
-Whenever an app's posture changes, update its ADR first, this matrix second, and
-the auth feature card, wireframes, and regression suite in the same change.
+Check each project's current ADR and tracker before acting on these findings.
+When a posture changes, keep the project's ADR, auth feature card, wireframes
+and regression suite aligned. This dated snapshot is historical.

@@ -14,6 +14,10 @@
 
 ## Runners
 
+Record the approved surfaces, identified manual steps and supported access
+posture here before execution. Remove inapplicable examples. Include remaining
+operator or service access checks for products without user accounts.
+
 | Surface | Runner | Location | Run command |
 |---------|--------|----------|-------------|
 | Web | Playwright | `e2e/acceptance/` | `STAGING_URL=… pnpm test:acceptance:web` |
@@ -124,6 +128,7 @@ from the runner suites: do not fake coverage. -->
 
 ## Overall go / no-go
 
-- **GO** only if every scenario's runner suite passes and all `[manual]` steps
-  are verified. Otherwise record which scenario failed, with the observed
-  result, as a no-go.
+- Require passing CI, deployment and shared results for every required
+  surface and manual step on the same staging revision. Check the current
+  release scope for bugs, tweaks and TODOs. A partial or skipped run stays
+  pending. Use the installed launch-verify evidence guide.
