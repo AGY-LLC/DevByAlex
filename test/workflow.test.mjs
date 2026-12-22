@@ -112,6 +112,10 @@ test('workflow index, practice mappings and local references resolve to shipped 
 });
 
 test('onboarding and handoff guidance preserve the independent launch checks', () => {
+  const handoff = read('skills/uiux-redesign/SKILL.md');
+  assert.match(handoff, /reviewed topic PR/);
+  assert.match(handoff, /Checkpoint each push in Linear/);
+  assert.doesNotMatch(handoff, /you're on \/ staging/);
   for (const path of ['README.md', 'templates/AI_WORKFLOW.md', 'skills/init-ai/SKILL.md']) {
     const text = read(path);
     assert.match(text, /\/launch-acceptance[\s\S]{1,45}\/launch-verify/, path);

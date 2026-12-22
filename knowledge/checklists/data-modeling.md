@@ -35,4 +35,3 @@ updated: 2026-11-05
 ## Serverless gotcha
 
 In serverless/edge runtimes, use a single Prisma client and a pooled connection (PgBouncer / provider pooler): a client per invocation exhausts connections. See [Prisma](../stack/prisma.md).
-

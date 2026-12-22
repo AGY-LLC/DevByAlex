@@ -19,6 +19,11 @@ For upgrades supply `--previous-sha256 HEX` from the previously approved
 release. Point both runtimes at the script in their existing entry point.
 See [Linear delivery](knowledge/workflow/linear.md) for the runner contract.
 
+For a single dispatcher host, run `node tools/linear-dispatcher.mjs --help`
+in this checkout. Use one private directory on that host for all competing
+claims, checkpoints and promotions. Verify each scheduler separately. Workers
+on independent machines need a common dispatcher or shared lock.
+
 ## Repository checks
 
 From a project checkout run `node /path/to/DevByAlex/knowledge/workflow/repository.mjs BASE [HEAD]`.

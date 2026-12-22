@@ -163,15 +163,12 @@ not get a pass because it's "just visual":
   the affected screens, and re-submit: **loop until the critic passes.** No
   clean critic verdict → the restyle stays in-progress.
 
-### Step 7: Record, update STATUS, push
-- Note in `docs/DESIGN.md` (Decision log) that the new Style choice was **rolled
-  out across the screens**, dated: the *supersession* decision itself was already
-  recorded by `/plan-design restyle`; this is the application record, not a new
-  taste decision.
-- Update `docs/STATUS.md`: log what was swept and explicitly note which surfaces
-  were left **already-aligned** and why (so the skipped set is a recorded choice).
-- Push to the **working branch** (the one you're on / staging), never a protected
-  default. The style shift **never** overrides the two hard launch gates.
+### Step 7. Record and deliver the approved changes
+- Date the rollout in `docs/DESIGN.md`. Keep the original style decision.
+- Follow [project delivery](../../knowledge/workflow/delivery.md). Record changed
+  surfaces, evidence and reasons for skipping aligned surfaces in the tracker.
+  Use STATUS for local queues. Checkpoint each push in Linear on AGY projects.
+- Use a reviewed topic PR and preserve both hard launch gates.
 
 ## Guardrails
 
@@ -189,7 +186,6 @@ not get a pass because it's "just visual":
 - **No done without the critic.** Every swept surface is screenshotted and
   vetted by the `design-critic` agent; the restyle is only marked done on a
   clean pass. The sweeper never critiques its own screenshots.
-- **Working branch only**, and the two hard launch gates are never overridden.
 
 ## What this skill does NOT do
 
