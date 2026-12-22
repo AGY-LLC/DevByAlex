@@ -11,7 +11,6 @@ const root = dirname(fileURLToPath(import.meta.url));
 const registry = join(root, '.onboarded-apps');
 const stamp = '.claude/.devbyalex.json';
 const source = 'AGY-LLC/DevByAlex';
-const version = JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'))).version;
 const stat = file => lstatSync(file, { throwIfNoEntry: false });
 const read = file => readFileSync(file, 'utf8');
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args],
@@ -34,20 +33,29 @@ function revision() {
   } catch { /* A source archive has no Git metadata. */ }
   return 'unknown';
 }
-const ref = revision();
-
 function parse(args) {
   const flags = new Set(['--dry-run', '--with-media', '--with-typescript-checks']);
-  const modes = new Set(['--copy', '--symlink', '--update', '--update-all', '--uninstall']);
+  const modes = new Set(['--copy', '--symlink', '--update', '--update-all', '--uninstall', '--workflow-only']);
   const options = { dry: args.includes('--dry-run'), media: args.includes('--with-media'),
     checks: args.includes('--with-typescript-checks') };
-  for (const arg of args) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
     if (flags.has(arg)) continue;
+    if (arg === '--previous-sha256' || arg.startsWith('--previous-sha256=')) {
+      const hash = arg === '--previous-sha256' ? args[++i] : arg.slice('--previous-sha256='.length);
+      if (options.previous || !/^[a-f0-9]{64}$/i.test(hash)) throw Error('Expected one --previous-sha256 HEX digest.');
+      options.previous = hash.toLowerCase();
+      continue;
+    }
     if (modes.has(arg) && !options.mode) options.mode = arg;
     else if (!arg.startsWith('-') && !options.target) options.target = arg;
     else throw Error('Unknown or conflicting argument: ' + arg);
   }
-  if (options.mode === '--update-all') {
+  if (options.previous && options.mode !== '--workflow-only') throw Error('--previous-sha256 requires --workflow-only.');
+  if (options.mode === '--workflow-only') {
+    if (!options.target || options.media || options.checks)
+      throw Error('Usage: ./install.sh APP --workflow-only [--previous-sha256 HEX] [--dry-run]');
+  } else if (options.mode === '--update-all') {
     if (options.target || options.media || options.checks) throw Error('--update-all only accepts --dry-run.');
   } else if (!options.target || (options.mode === '--uninstall' && (options.checks || options.media))) {
     throw Error('Usage: ./install.sh APP [--copy|--symlink|--update|--uninstall] [--dry-run] [--with-media] [--with-typescript-checks]');
@@ -214,6 +222,7 @@ function write(file, entry) {
 }
 
 function install(app, options) {
+  const { ref, version } = options;
   if (app === root || app.startsWith(root + '/') && ['skills', 'agents', 'knowledge', 'templates', 'tools'].includes(relative(root, app).split('/')[0]))
     throw Error('Choose a separate target outside the source package.');
   const record = destination(app, stamp);
@@ -310,7 +319,35 @@ function install(app, options) {
   }
 }
 
+// Standalone copies deliberately have no manifest or registry. An upgrade
+// needs the SHA-256 of the previous trusted release, not the app's local file.
+function installWorkflow(options) {
+  const app = resolve(options.target);
+  if (realpathSync(app) !== app || !stat(app).isDirectory() || /[\r\n]/.test(app))
+    throw Error('Use the canonical path to an existing project directory without symlinks.');
+  if (app === root || app.startsWith(root + '/')) throw Error('Choose a target outside the source package.');
+  const path = 'scripts/devbyalex-linear.mjs';
+  const file = destination(app, path);
+  const next = contents(destination(root, 'knowledge/workflow/linear.mjs'));
+  if (!next?.data?.length) throw Error('Expected a regular, nonempty Linear source script.');
+  const actual = contents(file);
+  const sha256 = entry => createHash('sha256').update(entry.data).digest('hex');
+  const same = actual?.data?.equals(next.data) && actual.executable === next.executable;
+  if (actual && (!actual.data || actual.executable !== next.executable ||
+      (!same && sha256(actual) !== options.previous)))
+    throw Error('Conflict: locally edited or unowned ' + path + '. Verify the prior release before upgrading.');
+  if (!actual && options.previous) throw Error('Expected an existing workflow script for upgrade.');
+  console.log(options.dry ? '(preview)' : app, same ? 'unchanged' : actual ? 'update' : 'add', path, 'sha256', sha256(next));
+  if (options.dry || same) return;
+  if (actual) return write(file, next);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, next.data, { flag: 'wx', mode: next.executable ? 0o755 : 0o644 });
+}
+
 function main(options) {
+  if (options.mode === '--workflow-only') return installWorkflow(options);
+  options.ref = revision();
+  options.version = JSON.parse(readFileSync(join(root, '.claude-plugin/plugin.json'))).version;
   if (stat(registry) && !stat(registry).isFile()) throw Error('Expected a regular local registry.');
   const apps = new Set(existsSync(registry) ? read(registry).split('\n').filter(Boolean) : []);
   if (options.mode === '--update-all') {
