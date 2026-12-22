@@ -115,12 +115,33 @@ test('scheduled preflight checks actual runtime, routing, labels and exclusion',
     { coordination: {} }, { holdsReadable: false }, { githubIssueWrites: true }, { base: 'main' }]) assert.equal(probe(patch), false);
 });
 
+test('complete scan findings and written tasks open without becoming claims', () => {
+  const report = { workspace: repo.workspace, team: 'A', repository: repo.repository,
+    kind: 'scan', duplicate: false, openPR: false, pendingDecision: false, missing: [] };
+  const intake = (patch = {}, issues = []) => check({ action: 'intake', scope: repo, issues, report: { ...report, ...patch } });
+  for (const kind of ['scan', 'written']) {
+    assert.deepEqual(intake({ kind }), { create: true, state: 'Open' });
+    assert.deepEqual(intake({ kind, missing: ['affected screen'] }), { create: true, state: 'Triage' });
+    assert.deepEqual(intake({ kind, pendingDecision: true }), { create: true, state: 'Waiting on Alex' });
+  }
+  assert.deepEqual(intake({ kind: 'draft', missing: ['scope'] }), { create: true, state: 'Draft' });
+  for (const patch of [{ kind: 'clean' }, { duplicate: true }, { openPR: true }])
+    assert.deepEqual(intake(patch), { create: false });
+  for (const match of [ready, task, { ...ready, hold: true, state: 'Waiting on Alex' }])
+    assert.deepEqual(intake({}, [match]), { create: false });
+  for (const patch of [{ kind: 'unknown' }, { workspace: 'elsewhere' }, { team: 'other' }, { repository: '8' },
+    { duplicate: null }, { openPR: undefined }, { pendingDecision: null }, { missing: null }, { missing: [' '] }])
+    assert.throws(() => intake(patch));
+  assert.throws(() => intake({}, [{ ...ready, repository: '8' }]));
+  assert.throws(() => check({ action: 'intake', scope: repo, issues: [] }));
+});
+
 test('readiness excludes new or unverifiable scope and queue never substitutes a named issue', () => {
   const issue = { ...ready, state: 'Open', duplicate: false, independentlyTestable: true, pendingDecision: false,
     newScope: false, defect: true, reproduced: true };
   assert.equal(gate('ready', issue), true);
   for (const patch of [{ defect: undefined }, { duplicate: true }, { newScope: true }, { independentlyTestable: false },
-    { state: 'Draft' }, { state: 'Deferred' }, { reproduced: false }, { pendingDecision: true }])
+    { state: 'Draft' }, { state: 'Triage' }, { state: 'Deferred' }, { reproduced: false }, { pendingDecision: true }])
     assert.equal(gate('ready', { ...issue, ...patch }), false);
   assert.deepEqual(gate('queue', ready, { target: 'A-2' }), []);
   assert.deepEqual(gate('queue', ready, { target: 'A-1' }), ['A-1']);

@@ -8,9 +8,11 @@ Keep engineering work in Linear and private details off public branches.
 
 - Validate workspace, team, checkout, repository ID and base. Check all pages,
   dependencies, holds, linked PRs and migrated GitHub references. No fallback
-  queue. Dedupe findings by source and symptom before Triage. Keep Draft and
-  Deferred parked. Only Alex clears human holds. Route new scope, judgment
-  and Alex-only acceptance to Waiting on Alex. Record technical blockers separately.
+  queue. Dedupe by source and symptom. Run `intake` before filing. Scan findings
+  and written tasks go to Open. Use Triage only for missing details. Name the
+  gaps and move to Open once filled. Keep Draft and Deferred parked. Only Alex
+  clears holds. Route new scope, judgment and Alex-only acceptance to Waiting on Alex.
+  Use Blocked for technical dependencies.
 - Run `ready` before Ready. Use `queue` for alarms then oldest or a named target.
   Limit work to the request. Claim exclusively via the shared lock or designated
   dispatcher. Use `claim` with fresh readback, then `start`. Reconcile stale leases.
