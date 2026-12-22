@@ -18,7 +18,14 @@ next action. Read applicable project instructions before choosing a mode.
 
 ## Done when
 
-- **Provisioned.** If the target already has a DevByAlex stamp and the
+- **AGY default.** Use the reviewed installer with `--workflow-only --dry-run`,
+  then `--workflow-only` for the standalone script. If a managed copy exists,
+  use that single copy. Keep the existing project records and release gates.
+  Use the pinned repository file check. Do not create a documentation kit
+  unless explicitly requested. On Linear, checkpoint every push and every
+  handoff on the issue. Skip local work queues, STATUS and AI_WORKFLOW
+  templates even in full mode. Preserve existing files as project context.
+- **Full tools.** If the target already has a DevByAlex stamp and the
   installed skills, templates and knowledge, continue directly to inventory.
   Resolve the real skill directory first, then use `../../templates/` and
   `../../knowledge/` from there. An installed skill does not contain the installer.
@@ -55,7 +62,8 @@ next action. Read applicable project instructions before choosing a mode.
 
   | Template | Destination |
   |----------|-------------|
-  | `STATUS.md`, `BUGS.md`, `TWEAKS.md`, `TODO.md`, `FEEDBACK.md`, `DECISIONS.md`, `AI_WORKFLOW.md`, `SPEC.md`, `IMPLEMENTATION_GUIDE.md`, `ACCEPTANCE_TESTS.md`, `secrets.manifest.json` | same name in `docs/` |
+  | `DECISIONS.md`, `SPEC.md`, `IMPLEMENTATION_GUIDE.md`, `ACCEPTANCE_TESTS.md`, `secrets.manifest.json` | same name in `docs/` as needed |
+  | `STATUS.md`, `BUGS.md`, `TWEAKS.md`, `TODO.md`, `FEEDBACK.md`, `AI_WORKFLOW.md` | local queue projects only, under `docs/` |
   | `auth-feature-card.md` | `docs/features/authentication.md` |
   | `feature-card.md` | `docs/features/_TEMPLATE.md` |
   | `adr-README.md`, `adr-feature.md` | `docs/adr/README.md`, `docs/adr/_TEMPLATE.md` |
@@ -76,7 +84,7 @@ next action. Read applicable project instructions before choosing a mode.
   applicable. Replace example fields with the actual names. Follow
   [the secrets guide](../../knowledge/stack/secrets-passworder.md) for an
   authorized migration only. Missing access is a pending setup item.
-- **STATUS reconciled from reality** per the rules under Decisions.
+- **Local queues only.** Reconcile STATUS using the rules under Decisions.
 - **Routing.** Record the tracker, release filter, supported surfaces,
   account posture, PR base, CI requirements and deployment method in the
   project's decisions or link to their existing homes. Use the
