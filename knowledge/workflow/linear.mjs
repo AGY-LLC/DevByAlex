@@ -32,7 +32,8 @@ function independent(review, head) {
 }
 
 function promotion(scope, issues, batch) {
-  if (!revision(batch.main) || !revision(batch.head) || batch.main === batch.head ||
+  if (batch.prHold !== false || batch.pendingDecision !== false ||
+      !revision(batch.main) || !revision(batch.head) || batch.main === batch.head ||
       batch.liveMain !== batch.main || batch.liveHead !== batch.head ||
       batch.checkedHead !== batch.head || batch.checksPassed !== true ||
       batch.review?.base !== batch.main || !independent(batch.review, batch.head) ||
@@ -49,8 +50,10 @@ function delivered(scope, issue, evidence) {
     revision(evidence.main) && evidence.included === true && evidence.changeHead === issue.changeHead &&
     revision(issue.changeHead) && independent(issue.review, issue.changeHead) &&
     evidence.issueId === issue.id && present(issue.version) && evidence.version === issue.version &&
-    unique(issue.surfaces) && issue.surfaces.every(name => evidence.results?.some(r =>
-      r.surface === name && r.main === evidence.main && r.live === true && r.accepted === true && present(r.proof)));
+    unique(issue.surfaces) && Array.isArray(evidence.results) &&
+    evidence.results.length === issue.surfaces.length && unique(evidence.results.map(r => r.surface)) &&
+    evidence.results.every(r => issue.surfaces.includes(r.surface) && r.main === evidence.main &&
+      r.live === true && r.accepted === true && present(r.proof));
 }
 
 export function check({ action, scope, issues, batch, evidence }) {
@@ -78,11 +81,11 @@ export async function claim(scope, id, run, { exclusive, read, write }) {
       Date.parse(run.expiresAt) <= Date.now() || !present(id)) throw Error('Invalid claim');
   return exclusive(JSON.stringify([scope.workspace, id]), async () => {
     const current = await read(id);
-    if (current.id !== id || !present(current.version) ||
+    if (Date.parse(run.expiresAt) <= Date.now() || current.id !== id || !present(current.version) ||
         !check({ action: 'queue', scope, issues: [current] }).includes(id)) return false;
     await write(id, { state: 'Claimed', claim: { ...run, previous: current.version } });
     const saved = await read(id);
-    return matches(scope, saved) && saved.id === id && clear(saved) && saved.openPR === false &&
+    return matches(scope, saved) && saved.id === id && clear(saved) && saved.verifiedScope === true && saved.openPR === false &&
       saved.state === 'Claimed' && present(saved.version) && saved.version !== current.version &&
       saved.claim?.token === run.token && saved.claim.previous === current.version &&
       saved.claim.executor === run.executor && saved.claim.expiresAt === run.expiresAt &&

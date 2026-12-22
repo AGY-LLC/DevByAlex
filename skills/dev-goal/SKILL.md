@@ -45,9 +45,10 @@ each claim. Use [the Linear procedure](../../knowledge/workflow/linear.md).
   delegate, the coordinator arranges the independent checks. Disclose any
   unavailable validation. Never let the author sign off their own work.
 - **Keep going within scope.** A blocker pauses the affected unit. Leave
-  unreproduced bugs open and blocked. Escalate ambiguity, an active ADR
-  conflict, two failed attempts at the same finding or a missing external
-  prerequisite with the exact decision or evidence needed. Consult the
+  unreproduced bugs open and blocked. After two unsuccessful attempts,
+  change approach or ask for independent diagnosis. Record unavailable
+  prerequisites as Blocked. Reserve Waiting on Alex for decisions or
+  actions only he can supply, including unresolved ADR conflicts. Consult the
   [secrets guide](../../knowledge/stack/secrets-passworder.md) for missing access.
 
 ## Done when
