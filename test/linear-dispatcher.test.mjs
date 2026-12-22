@@ -31,7 +31,8 @@ function fixture(t) {
   const runtime = { workspace, ...route, identity: 'shared', scheduled: true, readOnly: true,
     states: Object.fromEntries(states.map(name => [name, randomUUID()])),
     labels: { 'alarm-1': 'a', 'alarm-2': 'b', 'alarm-3': 'c' }, holdsReadable: true, privateAlerts: true,
-    destination: 'Linear', githubIssueWrites: false, coordination: { id, verified: true, mode: 'single-dispatcher' } };
+    destination: 'Linear', githubIssueWrites: false,
+    coordination: { id, verified: true, conditionalClaims: true, mode: 'single-dispatcher' } };
   return { dir, id, host, runtime, temp };
 }
 
@@ -48,12 +49,14 @@ test('the same issue cannot be claimed by another process, even under another te
   let current = ready, writes = 0;
   const io = {
     read: async () => current,
-    write: async (_, patch) => {
+    writeIfReady: async (expected, patch) => {
+      assert.equal(expected.version, current.version);
+      assert.equal(expected.id, issue);
       writes++;
       const second = child(`
         try {
           await host.claim(scope, issue, run, {
-            read: () => process.exit(11), write: () => process.exit(12)
+            read: () => process.exit(11), writeIfReady: () => process.exit(12)
           }, runtime);
           process.exit(13);
         } catch (error) {
@@ -92,7 +95,7 @@ test('uncertain writes require exact readback, never a blind retry', async t => 
     let current = { ...ready, id }, writes = 0;
     const io = {
       read: async () => current,
-      write: async (_, patch) => {
+      writeIfReady: async (_, patch) => {
         writes++;
         if (mode !== 'unknown') current = { ...current, ...patch, version: 'two' };
         if (mode === 'stale') current.version = 'one';
@@ -115,7 +118,7 @@ test('decline stale, unsafe or incomplete work without making a write', async t 
   const { host, runtime } = fixture(t);
   let writes = 0;
   const take = (read, ctx = runtime, attempt = run) => host.claim(scope, issue, attempt, {
-    read, write: () => { writes++; },
+    read, writeIfReady: () => { writes++; },
   }, ctx);
   for (const patch of [{ version: 'different' }, { hold: true }, { independentlyTestable: undefined },
     { openPR: true }, { state: 'Waiting on Alex' }, { claim: run }, { prHold: true },
@@ -126,10 +129,39 @@ test('decline stale, unsafe or incomplete work without making a write', async t 
   assert.equal(await take(() => ready, runtime, { ...run, expiresAt: ready.createdAt }), false);
   assert.equal(await take(() => ready, runtime, { ...run, version: undefined }), false);
   for (const patch of [{ scheduled: false }, { coordination: { ...runtime.coordination, verified: false } },
-    { coordination: { ...runtime.coordination, id: randomUUID() } }, { team: shared }, { githubIssueWrites: true }])
+    { coordination: { ...runtime.coordination, id: randomUUID() } }, { team: shared }, { githubIssueWrites: true },
+    { slug: 'wrong/project' }, { slug: undefined }, { coordination: { ...runtime.coordination, conditionalClaims: false } }])
     assert.equal(await take(() => ready, { ...runtime, ...patch }), false);
   assert.equal(writes, 0);
   assert.equal(await host.withIssue(scope, issue, () => 7), 7);
+});
+
+test('a human hold or version change at commit defeats a claim, even after a clean read', async t => {
+  const { host, runtime } = fixture(t);
+  let writes = 0;
+  assert.equal(await host.claim(scope, issue, run, {
+    read: () => ready, write: () => { writes++; },
+  }, runtime), false);
+  for (const change of [{ state: 'Waiting on Alex' }, { hold: true }, { version: 'other' },
+    { claim: run }, { pendingDecision: true }, { prHold: true }, { openPR: true }]) {
+    let current = ready, attempts = 0;
+    const result = await host.claim(scope, issue, run, {
+      read: () => current,
+      writeIfReady: (expected, patch) => {
+        attempts++;
+        current = { ...ready, ...change };
+        if (Object.entries(expected).some(([k, v]) => current[k] !== v)) return false;
+        writes++;
+        current = { ...current, ...patch, version: 'two' };
+        return true;
+      },
+    }, runtime);
+    assert.equal(result, false);
+    assert.equal(attempts, 1);
+    assert.deepEqual(current, { ...ready, ...change });
+  }
+  assert.equal(writes, 0);
+  assert.equal(await host.withIssue(scope, issue, () => true), true);
 });
 
 test('identity, registered routes and private canonical location are required', async t => {

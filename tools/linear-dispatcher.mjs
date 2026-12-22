@@ -70,7 +70,8 @@ export function dispatcher(directory, id) {
 
   function preflight(scope, runtime) {
     route(scope);
-    return runtime?.coordination?.mode === 'single-dispatcher' && runtime.coordination.id === id &&
+    return runtime?.slug === scope.slug && runtime.coordination?.mode === 'single-dispatcher' &&
+      runtime.coordination.id === id && runtime.coordination.conditionalClaims === true &&
       check({ action: 'preflight', scope, issues: [], runtime });
   }
 
@@ -106,17 +107,25 @@ export function dispatcher(directory, id) {
     return guard(scope, 'promotion-' + scope.repository, operation);
   }
 
-  async function take(scope, issueId, run, { read, write }, runtime) {
-    if (!preflight(scope, runtime) || !text(run?.version)) return false;
+  // A local lock alone cannot protect a human edit made in Linear. The trusted
+  // writer must enforce the condition at commit time, including holds. Never
+  // bridge this to a blind issueUpdate or a separate read followed by a write.
+  async function take(scope, issueId, run, { read, writeIfReady }, runtime) {
+    if (!preflight(scope, runtime) || !text(run?.version) ||
+        typeof read !== 'function' || typeof writeIfReady !== 'function') return false;
     const { executor, token, expiresAt, version } = run;
+    const expected = Object.freeze({ id: issueId, workspace: scope.workspace, team: scope.teams[0],
+      repository: scope.repository, version, state: 'Ready', claim: null, hold: false, blocked: false,
+      pendingDecision: false, prHold: false, openPR: false });
     return withIssue(scope, issueId, async () => {
-      let attempted = false, saved;
+      let attempted = false, refused = false, saved;
       const lease = { executor, token, expiresAt };
       let accepted;
       try {
         accepted = await claim(scope, issueId, lease, {
           exclusive: (_, operation) => operation(), // already inside the per-issue guard
           read: async key => {
+            if (refused) return { id: null };
             const current = await read(key);
             if (attempted) saved = current;
             else if (current.version !== version) return { id: null };
@@ -127,9 +136,13 @@ export function dispatcher(directory, id) {
             return current;
           },
           write: async (key, patch) => {
-            route(scope);
+            if (!preflight(scope, runtime) || key !== expected.id) throw Error('Context changed');
             attempted = true;
-            try { await write(key, patch); }
+            try {
+              // false means a definitive no-write. All other outcomes must
+              // match the fresh lease on Linear, including lost responses.
+              refused = await writeIfReady(expected, patch) === false;
+            }
             catch { /* A lost response may follow a successful write. Read back exactly once. */ }
           },
         });
@@ -137,7 +150,7 @@ export function dispatcher(directory, id) {
         if (!attempted) return false;
         throw Error('Reconcile the attempted Linear claim before retrying');
       }
-      if (!attempted) return false;
+      if (!attempted || refused) return false;
       if (!accepted || !check({ action: 'start', scope, issues: [saved], run: { ...lease, version: saved.version } }))
         throw Error('Reconcile the attempted Linear claim before retrying');
       return { ...lease, version: saved.version };
@@ -154,8 +167,12 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
 init /absolute/new/directory < routes.json   Print the new coordinator ID.
   {workspace, routes: [{team, repository, slug, base}]} with canonical UUIDs and numeric repository ID strings
 preflight /absolute/directory ID < snapshot.json   Verify live {scope, runtime} read-only.
-Import dispatcher(directory, id). Use claim(scope, issueId, run, {read, write}, runtime)
-with the selected issue version in run.version. A denial returns false. Start only on
+Include matching scope.slug and runtime.slug. Set coordination.conditionalClaims only
+after verifying the writer can condition the change on the same unheld Ready version.
+Import dispatcher(directory, id). Use claim(scope, issueId, run, {read, writeIfReady}, runtime).
+Pass the selected version in run.version. writeIfReady(expected, patch) must enforce
+the conditions at commit or refuse with false. Never use unconditional issueUpdate.
+A denial returns false. Start only on
 confirmed readback with the returned lease version. Use withIssue(scope, issueId, fn)
 for checkpoints and withPromotion(scope, fn) around the complete promotion gate.
 After errors or interruption, stop the host and reconcile before clearing a stale lock.`);

@@ -22,7 +22,8 @@ See [Linear delivery](knowledge/workflow/linear.md) for the runner contract.
 For a single dispatcher host, run `node tools/linear-dispatcher.mjs --help`
 in this checkout. Use one private directory on that host for all competing
 claims, checkpoints and promotions. Verify each scheduler separately. Workers
-on independent machines need a common dispatcher or shared lock.
+on independent machines need a common dispatcher or shared lock. If the writer
+cannot enforce the selected Ready version at commit, keep pickup manual.
 
 ## Repository checks
 
