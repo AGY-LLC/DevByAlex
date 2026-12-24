@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { check, claim, recordCheckpoint } from '../knowledge/workflow/linear.mjs';
+import { check, claim, recordCheckpoint, sessionReference } from '../knowledge/workflow/linear.mjs';
 
 const scope = { workspace: 'work', teams: ['A', 'B'], repository: '7', checkout: '7', complete: true };
 const head = 'b'.repeat(40), main = 'a'.repeat(40), changeHead = 'c'.repeat(40);
@@ -101,6 +101,86 @@ const remote = { repository: '7', slug: repo.slug, branch: 'codex/fix', head: ch
   executor: 'agent', checks: 'tests passed', next: 'Review the PR', pr: 4 };
 const task = { ...ready, claim: run, changeHead, pendingDecision: false, review, state: 'In Progress' };
 const gate = (action, issue = task, extra = {}) => check({ action, scope: repo, issues: [issue], run, remote, ...extra });
+
+const local = '00000000-0000-4000-8000-000000000001';
+const session = 'codex:' + local;
+const other = 'claude:' + local;
+
+test('only verified host IDs produce private references, with no transcript or unrelated fields', () => {
+  const web = 'session_000000000';
+  const env = { CODEX_THREAD_ID: local, CLAUDE_CODE_SESSION_ID: local, extra: 'unrelated' };
+  assert.deepEqual(sessionReference('codex', env),
+    { session, href: 'codex://threads/' + local, command: 'codex resume ' + local });
+  const cli = { session: other, href: null, command: 'claude --resume ' + local };
+  const href = 'https://claude.ai/code/' + web;
+  assert.deepEqual(sessionReference('claude', env), cli);
+  assert.deepEqual(sessionReference('claude', { ...env, CLAUDE_CODE_BRIDGE_SESSION_ID: web }), { ...cli, href });
+  assert.deepEqual(sessionReference('claude', { ...env, CLAUDE_CODE_REMOTE_SESSION_ID: web }),
+    { session: 'claude:' + web, href, command: null });
+  assert.throws(() => sessionReference('other', env));
+  assert.throws(() => sessionReference('codex', { CODEX_THREAD_ID: local + '\nnext' }));
+  for (const input of [{}, { CLAUDE_CODE_SESSION_ID: web }, { ...env, CLAUDE_CODE_REMOTE_SESSION_ID: web + '/' },
+    { ...env, CLAUDE_CODE_REMOTE_SESSION_ID: web, CLAUDE_CODE_BRIDGE_SESSION_ID: web + 'a' }])
+    assert.throws(() => sessionReference('claude', input));
+});
+
+test('session stays bound through claim, publication and checkpoint readback', async () => {
+  const owner = { ...run, session };
+  let current = ready;
+  const io = { exclusive: (_, fn) => fn(), read: () => current,
+    write: (_, patch) => { current = { ...current, ...patch, version: '2' }; } };
+  await assert.rejects(claim(repo, ready.id, { ...owner, session: session + ':extra' }, io));
+  assert.equal(current, ready);
+  assert.equal(await claim(repo, ready.id, owner, io), true);
+  assert.deepEqual(current.claim, { executor: run.executor, token: run.token, expiresAt: run.expiresAt,
+    session, previous: ready.version });
+  const item = { ...task, claim: current.claim };
+  const context = { run: owner, remote: { ...remote, session } };
+  assert.equal(gate('start', current, { run: { ...owner, version: '2', session: other } }), false);
+  assert.equal(gate('publish', item, context), true);
+  assert.equal(gate('publish', item), false);
+  const saved = gate('checkpoint', item, context);
+  assert.equal(saved.command, 'codex resume ' + local);
+  assert.equal(gate('resume', item, { ...context, saved }), true);
+  for (const patch of [{ session: other }, { command: 'different' }, { href: null }])
+    assert.equal(gate('resume', item, { ...context, saved: { ...saved, ...patch } }), false);
+  assert.throws(() => gate('checkpoint', item, { remote: { ...remote, session: other } }));
+  current = ready;
+  assert.equal(await claim(repo, ready.id, owner, { ...io, write: (_, patch) => {
+    current = { ...ready, ...patch, version: '2', claim: { ...patch.claim, session: other } };
+  } }), false);
+});
+
+test('sleep keeps the reservation and requires fresh authorization before acting', () => {
+  const expired = { ...run, session, expiresAt: old };
+  const item = { ...task, claim: expired };
+  const request = { operation: 'renew', issueId: item.id, exclusive: true, localPreserved: true,
+    remoteReconciled: true, session, ownerVerified: true, revoked: false };
+  const recover = (patch, issue = {}, expected = {}) => gate('recover', { ...item, ...issue },
+    { run: { ...expired, ...expected }, runtime: { ...request, ...patch } });
+  assert.deepEqual(queue({ ...ready, claim: expired }), []);
+  assert.equal(gate('publish', item, { run: expired }), false);
+  assert.equal(recover({}), true);
+  for (const patch of [{ ownerVerified: false }, { issueId: 'other' }, { exclusive: false }, { session: other },
+    { remoteReconciled: false }, { localPreserved: false }, { revoked: true }, { revoked: undefined }])
+    assert.equal(recover(patch), false);
+  for (const patch of [{ hold: true }, { prHold: true }, { blocked: true }, { pendingDecision: true },
+    { state: 'Done' }, { state: 'Waiting on Alex' }, { version: 'next' }, { claim: null }])
+    assert.equal(recover({}, patch), false);
+  for (const patch of [{ token: 'changed' }, { expiresAt: recent }, { executor: 'another' }, { session: other }])
+    assert.equal(recover({}, {}, patch), false);
+
+  const handoff = { operation: 'release', handoffSaved: true };
+  assert.equal(recover(handoff), false);
+  assert.equal(recover({ ...handoff, ownerReleased: true }), true);
+  assert.equal(recover({ ...handoff, ownerReleased: true, session: other }), false);
+  const manual = { ...handoff, session: other, ownerVerified: false, alexReleasedRun: run.token, revoked: true };
+  assert.equal(recover(manual), true);
+  for (const patch of [{ revoked: false }, { handoffSaved: false }, { alexReleasedRun: 'different' }])
+    assert.equal(recover({ ...manual, ...patch }), false);
+  assert.equal(recover({}, { claim: run }, { session: undefined, expiresAt: run.expiresAt }), false);
+  assert.equal(gate('publish', item, { run: expired }), false);
+});
 
 test('scheduled preflight checks actual runtime, routing, labels and exclusion', () => {
   const names = ['Draft','Triage','Open','Ready','Claimed','In Progress','Needs Review','In Review','Ready to Merge',
