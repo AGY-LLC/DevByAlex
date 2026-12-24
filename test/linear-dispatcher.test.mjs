@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
@@ -30,7 +31,7 @@ function fixture(t) {
     'Verifying|Awaiting Promotion|Ready for Release|Done|Blocked|Waiting on Alex|Deferred|Canceled|Duplicate').split('|');
   const runtime = { workspace, ...route, identity: 'shared', scheduled: true, readOnly: true,
     states: Object.fromEntries(states.map(name => [name, randomUUID()])),
-    labels: { 'alarm-1': 'a', 'alarm-2': 'b', 'alarm-3': 'c' }, holdsReadable: true, privateAlerts: true,
+    labels: { 'alarm-1': 'a', 'alarm-2': 'b', 'alarm-3': 'c', 'Alex decision': 'd' }, holdsReadable: true, privateAlerts: true,
     destination: 'Linear', githubIssueWrites: false,
     coordination: { id, verified: true, conditionalClaims: true, mode: 'single-dispatcher' } };
   return { dir, id, host, runtime, temp };
@@ -103,7 +104,7 @@ test('an interrupted process leaves a barrier, even on fresh dispatcher startup'
 
 test('uncertain writes require exact readback, never a blind retry', async t => {
   const { host, runtime } = fixture(t);
-  for (const mode of ['lost-response', 'unknown', 'stale', 'held', 'ownership-changed']) {
+  for (const mode of ['lost-response', 'unknown', 'stale', 'held', 'labeled', 'ownership-changed']) {
     const id = randomUUID();
     let current = { ...ready, id }, writes = 0;
     const io = {
@@ -113,6 +114,7 @@ test('uncertain writes require exact readback, never a blind retry', async t => 
         if (mode !== 'unknown') current = { ...current, ...patch, version: 'two' };
         if (mode === 'stale') current.version = 'one';
         if (mode === 'held') current.hold = true;
+        if (mode === 'labeled') current.labels = ['Alex decision'];
         if (mode === 'ownership-changed') current.claim.token = 'another';
         throw Error('response lost');
       },
@@ -136,7 +138,7 @@ test('decline stale, unsafe or incomplete work without making a write', async t 
   for (const patch of [{ version: 'different' }, { hold: true }, { independentlyTestable: undefined },
     { openPR: true }, { state: 'Waiting on Alex' }, { claim: run }, { prHold: true },
     { duplicate: undefined }, { team: shared }, { repository: '77' }, { workspace: randomUUID() },
-    { pendingDecision: undefined }, { defect: undefined }, { reproduced: false }, { newScope: true }])
+    { labels: ['Alex decision'] }, { pendingDecision: undefined }, { defect: undefined }, { reproduced: false }, { newScope: true }])
     assert.equal(await take(() => ({ ...ready, ...patch })), false);
   assert.equal(await take(() => { throw Error('read failed'); }), false);
   assert.equal(await take(() => ready, runtime, { ...run, expiresAt: ready.createdAt }), false);
@@ -156,14 +158,14 @@ test('a human hold or version change at commit defeats a claim, even after a cle
     read: () => ready, write: () => { writes++; },
   }, runtime), false);
   for (const change of [{ state: 'Waiting on Alex' }, { hold: true }, { version: 'other' },
-    { claim: run }, { pendingDecision: true }, { prHold: true }, { openPR: true }]) {
+    { claim: run }, { labels: ['Alex decision'] }, { pendingDecision: true }, { prHold: true }, { openPR: true }]) {
     let current = ready, attempts = 0;
     const result = await host.claim(scope, issue, run, {
       read: () => current,
       writeIfReady: (expected, patch) => {
         attempts++;
         current = { ...ready, ...change };
-        if (Object.entries(expected).some(([k, v]) => current[k] !== v)) return false;
+        if (Object.entries(expected).some(([k, v]) => !isDeepStrictEqual(current[k], v))) return false;
         writes++;
         current = { ...current, ...patch, version: 'two' };
         return true;

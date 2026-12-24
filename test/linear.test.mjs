@@ -71,6 +71,7 @@ test('main inclusion and current acceptance on each surface are required per iss
   const done = (patch, context = {}) => check({ action: 'done', scope,
     issues: [{ ...issue, ...context }], evidence: { ...evidence, ...patch } });
   assert.equal(done({}), true);
+  assert.equal(done({}, { labels: ['Alex decision'] }), false);
   const failed = { ...evidence.results[0], accepted: false };
   assert.equal(done({ results: [...evidence.results, failed] }), false);
   assert.equal(done({ results: [failed, evidence.results[0]] }), false);
@@ -247,10 +248,13 @@ test('scheduled preflight checks actual runtime, routing, labels and exclusion',
     'Verifying','Awaiting Promotion','Ready for Release','Done','Blocked','Waiting on Alex','Deferred','Canceled','Duplicate'];
   const runtime = { scheduled: true, readOnly: true, workspace: repo.workspace, repository: '7', base: 'staging',
     team: 'A', identity: 'bot', states: Object.fromEntries(names.map((name, id) => [name, String(id)])),
-    labels: { 'alarm-1': 'a', 'alarm-2': 'b', 'alarm-3': 'c' }, holdsReadable: true, privateAlerts: true,
+    labels: { 'alarm-1': 'a', 'alarm-2': 'b', 'alarm-3': 'c', 'Alex decision': 'd' }, holdsReadable: true, privateAlerts: true,
     destination: 'Linear', githubIssueWrites: false, coordination: { verified: true, mode: 'single-dispatcher', id: 'one' } };
   const probe = patch => check({ action: 'preflight', scope: repo, issues: [], runtime: { ...runtime, ...patch } });
   assert.equal(probe({}), true);
+  for (const value of [undefined, 'a', ' ', null]) {
+    assert.equal(probe({ labels: { ...runtime.labels, 'Alex decision': value } }), false);
+  }
   for (const patch of [{ team: 'B' }, { states: { ...runtime.states, Done: '1' } }, { labels: {} }, { scheduled: false },
     { coordination: {} }, { holdsReadable: false }, { githubIssueWrites: true }, { base: 'main' }]) assert.equal(probe(patch), false);
 });
@@ -263,7 +267,7 @@ test('complete scan findings and written tasks open without becoming claims', ()
     assert.deepEqual(intake({ kind }), { create: true, state: 'Open' });
     assert.deepEqual(intake({ kind, missing: ['affected screen'] }), { create: true, state: 'Triage' });
     assert.deepEqual(intake({ kind, pendingDecision: true }),
-      { create: true, state: 'Open', askInSession: true, pendingDecision: true });
+      { create: true, state: 'Open', askInSession: true, pendingDecision: true, addLabel: 'Alex decision' });
   }
   assert.deepEqual(intake({ kind: 'draft', missing: ['scope'] }), { create: true, state: 'Draft' });
   for (const patch of [{ kind: 'clean' }, { duplicate: true }, { openPR: true }])
@@ -291,7 +295,7 @@ test('only unattended automation parks new decisions, even when a scan becomes i
   for (const runtime of [undefined, {}, { automated: true }, { scheduled: true, alexPresent: true },
     { automated: false, alexPresent: false }, { automated: true, alexPresent: 'false' }]) {
     assert.deepEqual(intake(runtime, { kind: 'written', missing: ['scope'] }),
-      { create: true, state: 'Triage', askInSession: true, pendingDecision: true });
+      { create: true, state: 'Triage', askInSession: true, pendingDecision: true, addLabel: 'Alex decision' });
   }
 });
 
@@ -300,7 +304,7 @@ test('asking in session preserves the stage and cannot bypass a hold or pending 
   const route = (patch, alexPresent = true) => gate('decision', { ...pending, ...patch },
     { runtime: { automated: true, alexPresent } });
   for (const state of ['Ready', 'In Progress', 'In Review', 'Verifying', 'Awaiting Promotion']) {
-    assert.deepEqual(route({ state }), { state, askInSession: true, pendingDecision: true });
+    assert.deepEqual(route({ state }), { state, askInSession: true, pendingDecision: true, addLabel: 'Alex decision' });
     assert.deepEqual(route({ state }, false),
       { state: 'Waiting on Alex', askInSession: false, pendingDecision: true });
   }
@@ -346,6 +350,7 @@ test('lease and evidence are current at start, publication and merge', () => {
   const merge = { ...task, state: 'Ready to Merge' };
   const saved = gate('checkpoint', merge);
   assert.equal(gate('merge', merge, { pr, saved }), true);
+  assert.equal(gate('merge', { ...merge, labels: ['Alex decision'] }, { pr, saved }), false);
   for (const patch of [{ verifiedScope: false }, { duplicate: true }, { newScope: true },
     { independentlyTestable: false }, { defect: true, reproduced: false }]) {
     assert.deepEqual(gate('queue', { ...ready, ...patch }), []);
@@ -381,9 +386,42 @@ test('staged acceptance requires the right issue, change, staging deployment and
   const evidence = { issueId: issue.id, version: issue.version, changeHead, liveHead: head, checkedHead: head,
     included: true, checksPassed: true, accepted: true, deployedHead: head, proof: 'staging-run' };
   assert.equal(gate('stage', issue, { evidence }), true);
+  assert.equal(gate('stage', { ...issue, labels: ['Alex decision'] }, { evidence }), false);
   for (const patch of [{ deployedHead: main }, { changeHead: main }, { issueId: 'B-1' },
     { checksPassed: false }, { accepted: undefined }, { proof: '' }])
     assert.equal(gate('stage', issue, { evidence: { ...evidence, ...patch } }), false);
+});
+
+test('a pending label outranks a stale flag from intake through promotion', async () => {
+  const labels = ['alarm-1', 'Alex decision'];
+  const open = { ...ready, labels, state: 'Open', independentlyTestable: true, duplicate: false, newScope: false, defect: false };
+  assert.equal(gate('ready', open), false);
+  assert.deepEqual(queue({ ...ready, labels }), []);
+  assert.equal(await claim(repo, ready.id, run, {
+    exclusive: (_, fn) => fn(), read: () => ({ ...ready, labels }), write: () => assert.fail('held')
+  }), false);
+  const pending = { ...task, labels };
+  const saved = gate('checkpoint', pending);
+  assert.equal(gate('resume', pending, { saved }), false);
+  assert.equal(gate('publish', pending), false);
+  assert.equal(gate('start', { ...pending, state: 'Claimed' }), false);
+  assert.equal(promote({}, { labels }), false);
+  for (const patch of [{ labels: undefined }, { labels: [{ name: 'Alex decision' }] },
+    { labels: [' alex DECISION '] }, { pendingDecision: undefined }, { labels: [], pendingDecision: true }]) {
+    assert.equal(promote({}, patch), false);
+    assert.equal(gate('resume', { ...task, ...patch }, { saved }), false);
+  }
+});
+
+test('attended questions keep their stage and an existing decision label cannot be parked by another run', () => {
+  const runtime = { alexPresent: true };
+  const labeled = { ...task, labels: ['Alex decision'] };
+  assert.deepEqual(gate('decision', labeled, { runtime }),
+    { state: task.state, askInSession: true, pendingDecision: true });
+  assert.equal(gate('decision', labeled, { runtime: { scheduled: true, alexPresent: false } }), false);
+  assert.deepEqual(gate('decision', { ...task, state: 'Blocked', blocked: true, pendingDecision: true }, { runtime }),
+    { state: 'Blocked', askInSession: true, pendingDecision: true, addLabel: 'Alex decision' });
+  assert.equal(gate('decision', { ...labeled, state: 'Done' }, { runtime }), false);
 });
 
 test('CLI checks real stdin, distinguishes invalid data and does not echo secrets', async () => {
