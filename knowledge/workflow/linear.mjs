@@ -56,9 +56,17 @@ function queue(scope, issues) {
     Date.parse(age(a)) - Date.parse(age(b)) || (a.id < b.id ? -1 : 1)).map(i => i.id);
 }
 
+// Host context can change when Alex joins a scheduled run. Asking in chat
+// keeps the decision pending for all downstream gates.
+function decision(state, runtime) {
+  const automated = runtime?.automated ?? runtime?.scheduled;
+  const park = automated === true && runtime.alexPresent === false;
+  return { state: park ? 'Waiting on Alex' : state, askInSession: !park, pendingDecision: true };
+}
+
 // A new finding can be complete enough to track before it can be reproduced.
 // The caller supplies the result of a live duplicate search, including PRs.
-function intake(scope, issues, report) {
+function intake(scope, issues, report, runtime) {
   if (!routed(scope, report) ||
       !['scan', 'written', 'draft', 'clean'].includes(report.kind) ||
       !issues.every(i => matches(scope, i))) throw Error('Invalid intake route');
@@ -68,8 +76,8 @@ function intake(scope, issues, report) {
       !Array.isArray(report.missing) || !report.missing.every(present) ||
       typeof report.pendingDecision !== 'boolean') throw Error('Incomplete intake checks');
   if (report.kind === 'draft') return { create: true, state: 'Draft' };
-  if (report.pendingDecision) return { create: true, state: 'Waiting on Alex' };
-  return { create: true, state: report.missing.length ? 'Triage' : 'Open' };
+  const state = report.missing.length ? 'Triage' : 'Open';
+  return report.pendingDecision ? { create: true, ...decision(state, runtime) } : { create: true, state };
 }
 
 function ready(i) {
@@ -160,7 +168,13 @@ export function check({ action, scope, issues, report, batch, evidence, runtime,
   const one = issues.length === 1 && matches(scope, i) && clear(i);
   switch (action) {
     case 'preflight': return preflight(scope, runtime);
-    case 'intake': return intake(scope, issues, report);
+    case 'intake': return intake(scope, issues, report, runtime);
+    case 'decision':
+      if (issues.length !== 1 || !matches(scope, i) || i.pendingDecision !== true ||
+          !present(i.version) || i.hold !== false || i.prHold !== false || i.blocked !== false ||
+          !states.includes(i.state) || ['Draft', 'Deferred', 'Blocked', 'Waiting on Alex',
+            'Canceled', 'Duplicate', 'Done'].includes(i.state)) return false;
+      return decision(i.state, runtime);
     case 'checkpoint': return issues.length === 1 && checkpoint(scope, i, remote);
     case 'resume': return one && recorded(scope, i, remote, saved);
     case 'ready': return one && ready(i);
@@ -199,11 +213,15 @@ Use live, trusted JSON {scope, issues, ...} from the runner. No writes or creden
 scope = {workspace, teams, repository, checkout, base, complete} with matching repository IDs.
 issues[] = {id, workspace, team, repository, state, hold, prHold, blocked, version, ...}
 preflight   Check scheduled runtime, live IDs, tracker, privacy and coordination
-intake      Return {create, state?} for a new report. Pass matching issues only.
+intake      Return {create, state?, askInSession?, pendingDecision?}. Pass matching issues only.
             report = {workspace, team, repository, kind, duplicate, openPR, pendingDecision, missing}
             kind = scan | written | draft | clean. List missing details by name, [] if complete.
             Set duplicate and openPR false only after checking the source, symptom and prior work.
             No creation on a match. Preserve existing claims and holds.
+decision    For one existing issue with pendingDecision=true, return {state, askInSession, pendingDecision}.
+            Both actions use current host runtime {automated, alexPresent}. scheduled can supply automated.
+            Set alexPresent=true when Alex starts, drives or watches. Only unattended automation parks work.
+            Otherwise ask in session and keep the stage. Preserve pendingDecision until Alex answers.
 ready       Check existing scope, reproduction and independent testability
 queue       Ordered eligible Ready IDs, optionally restricted to target (issue ID)
 start       Check a claim after the runner's exclusive claim operation

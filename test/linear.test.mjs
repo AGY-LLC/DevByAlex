@@ -122,7 +122,8 @@ test('complete scan findings and written tasks open without becoming claims', ()
   for (const kind of ['scan', 'written']) {
     assert.deepEqual(intake({ kind }), { create: true, state: 'Open' });
     assert.deepEqual(intake({ kind, missing: ['affected screen'] }), { create: true, state: 'Triage' });
-    assert.deepEqual(intake({ kind, pendingDecision: true }), { create: true, state: 'Waiting on Alex' });
+    assert.deepEqual(intake({ kind, pendingDecision: true }),
+      { create: true, state: 'Open', askInSession: true, pendingDecision: true });
   }
   assert.deepEqual(intake({ kind: 'draft', missing: ['scope'] }), { create: true, state: 'Draft' });
   for (const patch of [{ kind: 'clean' }, { duplicate: true }, { openPR: true }])
@@ -134,6 +135,42 @@ test('complete scan findings and written tasks open without becoming claims', ()
     assert.throws(() => intake(patch));
   assert.throws(() => intake({}, [{ ...ready, repository: '8' }]));
   assert.throws(() => check({ action: 'intake', scope: repo, issues: [] }));
+});
+
+test('only unattended automation parks new decisions, even when a scan becomes interactive', () => {
+  const report = { workspace: repo.workspace, team: 'A', repository: '7', kind: 'scan',
+    duplicate: false, openPR: false, pendingDecision: true, missing: [], automated: true, alexPresent: false };
+  const intake = (runtime, patch) => check({ action: 'intake', scope: repo, issues: [], runtime,
+    report: { ...report, ...patch } });
+  for (const runtime of [{ scheduled: true, alexPresent: false }, { automated: true, alexPresent: false }]) {
+    assert.deepEqual(intake(runtime),
+      { create: true, state: 'Waiting on Alex', askInSession: false, pendingDecision: true });
+    assert.deepEqual(intake(runtime, { kind: 'draft' }), { create: true, state: 'Draft' });
+    assert.deepEqual(intake(runtime, { duplicate: true }), { create: false });
+  }
+  for (const runtime of [undefined, {}, { automated: true }, { scheduled: true, alexPresent: true },
+    { automated: false, alexPresent: false }, { automated: true, alexPresent: 'false' }]) {
+    assert.deepEqual(intake(runtime, { kind: 'written', missing: ['scope'] }),
+      { create: true, state: 'Triage', askInSession: true, pendingDecision: true });
+  }
+});
+
+test('asking in session preserves the stage and cannot bypass a hold or pending decision', () => {
+  const pending = { ...task, pendingDecision: true };
+  const route = (patch, alexPresent = true) => gate('decision', { ...pending, ...patch },
+    { runtime: { automated: true, alexPresent } });
+  for (const state of ['Ready', 'In Progress', 'In Review', 'Verifying', 'Awaiting Promotion']) {
+    assert.deepEqual(route({ state }), { state, askInSession: true, pendingDecision: true });
+    assert.deepEqual(route({ state }, false),
+      { state: 'Waiting on Alex', askInSession: false, pendingDecision: true });
+  }
+  for (const state of ['Waiting on Alex', 'Draft', 'Deferred', 'Blocked', 'Done', 'Duplicate', 'Canceled', 'other'])
+    assert.equal(route({ state }), false);
+  for (const patch of [{ hold: true }, { prHold: true }, { blocked: true }, { pendingDecision: false },
+    { version: null }, { repository: '8' }]) assert.equal(route(patch, false), false);
+  assert.deepEqual(queue({ ...ready, ...route({ state: 'Ready' }) }), []);
+  assert.equal(gate('publish', { ...pending, ...route({}) }), false);
+  assert.equal(promote({}, route({ state: 'Awaiting Promotion' })), false);
 });
 
 test('readiness excludes new or unverifiable scope and queue never substitutes a named issue', () => {

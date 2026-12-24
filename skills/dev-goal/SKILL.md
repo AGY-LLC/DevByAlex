@@ -44,8 +44,8 @@ for decisions and checkpoint each push before proceeding.
 - **Keep going within scope.** A blocker pauses the affected unit. Leave
   unreproduced bugs open and blocked. After two unsuccessful attempts,
   change approach or ask for independent diagnosis. Record unavailable
-  prerequisites as Blocked. Reserve Waiting on Alex for decisions or
-  actions only he can supply, including unresolved ADR conflicts. Consult the
+  prerequisites as Blocked. Ask Alex in the active session and keep the stage.
+  Only unattended automation parks decisions in Waiting on Alex. Consult the
   [secrets guide](../../knowledge/stack/secrets-passworder.md) for missing access.
 
 ## Done when
