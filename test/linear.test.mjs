@@ -7,7 +7,7 @@ const head = 'b'.repeat(40), main = 'a'.repeat(40), changeHead = 'c'.repeat(40);
 const old = '2025-01-01T00:00:00Z', recent = '2026-02-01T00:00:00Z';
 const ready = { id: 'A-1', workspace: 'work', team: 'A', repository: '7', state: 'Ready',
   claim: null, openPR: false, hold: false, prHold: false, blocked: false, verifiedScope: true,
-  version: '1', migrated: false, createdAt: recent, labels: [] };
+  version: '1', migrated: false, createdAt: recent, labels: [], pendingDecision: false };
 const queue = (...issues) => check({ action: 'queue', scope, issues });
 const review = { head: changeHead, passed: true, independent: true, contributors: ['owner'], reviewer: 'peer' };
 const staged = { ...ready, changeHead, state: 'Awaiting Promotion', stagingHead: head, stagingVerified: true, review };
@@ -132,6 +132,32 @@ test('only verified host IDs produce private references, with no transcript or u
   for (const input of [{}, { CLAUDE_CODE_SESSION_ID: web }, { ...env, CLAUDE_CODE_REMOTE_SESSION_ID: web + '/' },
     { ...env, CLAUDE_CODE_REMOTE_SESSION_ID: web, CLAUDE_CODE_BRIDGE_SESSION_ID: web + 'a' }])
     assert.throws(() => sessionReference('claude', input));
+});
+
+test('a reservation requires a known decision state before writing, on readback and at start', async () => {
+  const owner = { ...run, session };
+  const { pendingDecision, ...legacy } = ready;
+  const take = (read, write) => claim(repo, ready.id, owner, { exclusive: (_, fn) => fn(), read, write });
+  for (const item of [legacy, ...[null, true, 'false', 0].map(value => ({ ...ready, pendingDecision: value }))]) {
+    assert.deepEqual(queue(item), []);
+    assert.equal(await take(() => item, () => assert.fail('unexpected claim write')), false);
+  }
+
+  let current = ready;
+  assert.equal(await take(() => current, (_, patch) => {
+    current = { ...legacy, ...patch, version: '2' };
+  }), false);
+  const saved = { ...owner, version: '2' };
+  assert.equal(gate('start', current, { run: saved }), false);
+  const runtime = { operation: 'renew', issueId: current.id, exclusive: true, localPreserved: true,
+    remoteReconciled: true, session, ownerVerified: true, revoked: false };
+  assert.equal(gate('recover', current, { run: saved, runtime }), false);
+  // A reconciled read of the same reservation can authorize its owner again.
+  const confirmed = { ...current, pendingDecision: false };
+  assert.equal(gate('start', confirmed, { run: saved }), true);
+  assert.equal(gate('recover', confirmed, { run: saved, runtime }), true);
+  assert.equal(gate('recover', confirmed, { run: saved,
+    runtime: { ...runtime, operation: 'release', handoffSaved: true, ownerReleased: true } }), true);
 });
 
 test('session stays bound through claim, publication and checkpoint readback', async () => {
