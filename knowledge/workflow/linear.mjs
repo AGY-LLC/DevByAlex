@@ -10,10 +10,10 @@ const unique = xs => Array.isArray(xs) && xs.length > 0 && xs.every(present)
 const date = s => present(s) && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(s) && Number.isFinite(Date.parse(s));
 // The host resolves the workspace label and supplies every live label name.
 const decisionLabel = 'Alex decision';
-const labeled = i => Array.isArray(i.labels) && i.labels.some(s =>
-  present(s) && s.trim().toLowerCase() === decisionLabel.toLowerCase());
-const clear = i => i.hold === false && i.blocked === false && i.prHold === false &&
-  i.pendingDecision === false && Array.isArray(i.labels) && i.labels.every(present) && !labeled(i);
+const validLabels = i => Array.isArray(i.labels) && i.labels.every(present);
+const labeled = i => i.labels.some(s => s.trim().toLowerCase() === decisionLabel.toLowerCase());
+const unheld = i => i.hold === false && i.blocked === false && i.prHold === false && i.pendingDecision === false;
+const clear = i => unheld(i) && validLabels(i) && !labeled(i);
 
 const states = ['Draft', 'Triage', 'Open', 'Ready', 'Claimed', 'In Progress', 'Needs Review',
   'In Review', 'Ready to Merge', 'Verifying', 'Awaiting Promotion', 'Ready for Release',
@@ -50,12 +50,14 @@ function eligible(i) {
 }
 
 function queue(scope, issues) {
-  const ready = issues.filter(i => matches(scope, i) && i.state === 'Ready' && clear(i)
+  const candidates = issues.filter(i => matches(scope, i) && i.state === 'Ready' && unheld(i)
     && i.claim === null && i.openPR === false && eligible(i));
+  if (candidates.some(i => !validLabels(i))) throw Error('Incomplete queue metadata');
+  const ready = candidates.filter(i => !labeled(i));
   const age = i => i.migrated ? i.originalCreatedAt : i.createdAt;
   const alarm = i => i.labels.some(l => /^alarm-[123]$/.test(l));
-  if (ready.some(i => typeof i.migrated !== 'boolean' || !date(age(i)) ||
-    !Array.isArray(i.labels) || !i.labels.every(present))) throw Error('Incomplete queue metadata');
+  if (ready.some(i => typeof i.migrated !== 'boolean' || !date(age(i))))
+    throw Error('Incomplete queue metadata');
   return ready.sort((a, b) => Number(alarm(b)) - Number(alarm(a)) ||
     Date.parse(age(a)) - Date.parse(age(b)) || (a.id < b.id ? -1 : 1)).map(i => i.id);
 }
@@ -240,7 +242,7 @@ export function check({ action, scope, issues, report, batch, evidence, runtime,
     case 'preflight': return preflight(scope, runtime);
     case 'intake': return intake(scope, issues, report, runtime);
     case 'decision':
-      if (!single || (!labeled(i) && i.pendingDecision !== true) || !present(i.version) ||
+      if (!single || !validLabels(i) || (!labeled(i) && i.pendingDecision !== true) || !present(i.version) ||
           ![i.hold, i.prHold, i.blocked].every(flag => typeof flag === 'boolean')) return false;
       if (i.state === 'Waiting on Alex')
         return runtime?.alexPresent === true && decision(i.state, runtime);

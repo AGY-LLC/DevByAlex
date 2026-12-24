@@ -21,6 +21,8 @@ test('alarms first, then original opening time, including migrated work', () => 
     { ...ready, id: 'A-2', migrated: true, originalCreatedAt: old }), ['B-1', 'A-2', 'A-1']);
   assert.throws(() => queue({ ...ready, migrated: true }));
   assert.throws(() => queue(ready, ready));
+  for (const labels of [undefined, null, [null], [' '], [{ name: 'alarm-1' }]])
+    assert.throws(() => queue(ready, { ...ready, id: 'A-2', labels }), /Incomplete queue metadata/);
 });
 
 test('no pickup on missing scope, foreign target, existing claims, holds or parked work', () => {
@@ -307,6 +309,10 @@ test('asking in session preserves the stage and cannot bypass a hold or pending 
     assert.deepEqual(route({ state }), { state, askInSession: true, pendingDecision: true, addLabel: 'Alex decision' });
     assert.deepEqual(route({ state }, false),
       { state: 'Waiting on Alex', askInSession: false, pendingDecision: true });
+  }
+  for (const labels of [undefined, null, [' '], [{ name: 'Alex decision' }]]) {
+    assert.equal(route({ labels }, false), false);
+    assert.equal(route({ labels }), false);
   }
   const parked = route({}, false);
   for (const holds of [{}, { hold: true }, { hold: true, prHold: true }, { prHold: true, blocked: true }]) {
