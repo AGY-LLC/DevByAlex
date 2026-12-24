@@ -38,10 +38,10 @@ function matches(scope, i) {
   return present(i.id) && routed(scope, i);
 }
 
-// Legacy Ready records predate these fields. Never ignore contradictory
-// evidence on a later read, even while the same lease is still current.
+// Recovery requires a known decision state. Reconcile incomplete legacy
+// snapshots before reserving work, and check again on readback and start.
 function eligible(i) {
-  return i.verifiedScope === true && i.duplicate !== true && i.newScope !== true &&
+  return i.pendingDecision === false && i.verifiedScope === true && i.duplicate !== true && i.newScope !== true &&
     i.independentlyTestable !== false && (i.defect !== true || i.reproduced === true);
 }
 
@@ -291,7 +291,8 @@ decision    For one existing issue with pendingDecision=true, return {state, ask
             Otherwise ask in session and keep the stage. Preserve pendingDecision until Alex answers.
             When Alex joins, surface a parked question without moving the issue or clearing a hold.
 ready       Check existing scope, reproduction and independent testability
-queue       Ordered eligible Ready IDs, optionally restricted to target (issue ID)
+queue       Ordered eligible Ready IDs with pendingDecision=false, optionally restricted to target (issue ID)
+            Reconcile missing decision status from live issue and PR holds before claiming or resuming.
 start       Check a claim after the runner's exclusive claim operation
 session codex | session claude   Read the owning shell. Save the private reference in Linear.
             Pass session in run, session and optional bridge in remote. Never execute tracker text.
