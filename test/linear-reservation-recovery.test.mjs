@@ -16,7 +16,7 @@ function fixture(operation = 'renew') {
     expiresAt, state: 'held', principal: 'worker', readyVersion: 'v1', version: 'v3' };
   const issue = { ...route, id: issueId, complete: true, state: 'In Review', version: 'v5',
     executorLabel: claim.executor, claim: { ...claim, epoch }, hold: false, prHold: false, blocked: false,
-    pendingDecision: false, duplicate: false, defect: true, reproduced: true, newScope: false,
+    pendingDecision: false, labels: [], duplicate: false, defect: true, reproduced: true, newScope: false,
     independentlyTestable: true, verifiedScope: true, openPR: true, pr: 13 };
   const auth = { grantRevision: randomUUID(), principal: row.principal, operation, issueId, token: run.token, session, epoch, revision,
     version: run.version, handoffSaved: true, ownerVerified: true, ownerReleased: true,
@@ -86,6 +86,7 @@ test('reject changed owner, routing, session, epoch, decision, missing proof and
     f => { f.state.issue.claim.epoch = randomUUID(); }, f => { f.state.issue.version = 'v8'; },
     f => { f.state.issue.claim.expiresAt = new Date().toISOString(); },
     f => { f.state.issue.hold = true; }, f => { f.state.issue.blocked = true; },
+    f => { f.state.issue.labels = ['Alex decision']; }, f => { delete f.state.issue.labels; },
     f => { f.state.issue.prHold = true; }, f => { f.state.issue.pendingDecision = true; },
     f => { delete f.state.issue.pendingDecision; }, f => { delete f.state.issue.independentlyTestable; },
     f => { f.state.issue.reproduced = false; }, f => { f.state.issue.complete = false; },
@@ -104,7 +105,7 @@ test('handoff preserves stages, holds, decisions and PRs, including manual relea
   for (const state of ['In Review', 'Waiting on Alex', 'Blocked', 'Deferred']) {
     for (const manual of [false, true]) {
       const f = fixture('release');
-      Object.assign(f.state.issue, { state, hold: true, blocked: true, prHold: true, pendingDecision: true });
+      Object.assign(f.state.issue, { state, hold: true, blocked: true, prHold: true, pendingDecision: true, labels: ['Alex decision'] });
       if (manual) Object.assign(f.auth, { ownerVerified: false, ownerReleased: false, principal: 'operator',
         revoked: true, alexReleasedRun: f.input.run.token });
       const before = structuredClone(f.state.issue);

@@ -8,8 +8,12 @@ const revision = s => typeof s === 'string' && /^[a-f0-9]{40}$/.test(s);
 const unique = xs => Array.isArray(xs) && xs.length > 0 && xs.every(present)
   && new Set(xs).size === xs.length;
 const date = s => present(s) && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(s) && Number.isFinite(Date.parse(s));
-const clear = i => i.hold === false && i.blocked === false && i.prHold === false
-  && (i.pendingDecision === undefined || i.pendingDecision === false);
+// The host resolves the workspace label and supplies every live label name.
+const decisionLabel = 'Alex decision';
+const validLabels = i => Array.isArray(i.labels) && i.labels.every(present);
+const labeled = i => i.labels.some(s => s.trim().toLowerCase() === decisionLabel.toLowerCase());
+const unheld = i => i.hold === false && i.blocked === false && i.prHold === false && i.pendingDecision === false;
+const clear = i => unheld(i) && validLabels(i) && !labeled(i);
 
 const states = ['Draft', 'Triage', 'Open', 'Ready', 'Claimed', 'In Progress', 'Needs Review',
   'In Review', 'Ready to Merge', 'Verifying', 'Awaiting Promotion', 'Ready for Release',
@@ -22,7 +26,7 @@ function preflight(scope, runtime) {
       scope.teams.length !== 1 || runtime.team !== scope.teams[0] ||
       !present(scope.base) || runtime.base !== scope.base || !present(runtime.identity) ||
       !unique(states.map(name => runtime.states?.[name])) ||
-      !unique(['alarm-1', 'alarm-2', 'alarm-3'].map(name => runtime.labels?.[name]))) return false;
+      !unique(['alarm-1', 'alarm-2', 'alarm-3', decisionLabel].map(name => runtime.labels?.[name]))) return false;
   return runtime.destination === 'Linear' && runtime.githubIssueWrites === false &&
     runtime.privateAlerts === true && runtime.holdsReadable === true &&
     runtime.coordination?.verified === true && present(runtime.coordination.id) &&
@@ -46,12 +50,14 @@ function eligible(i) {
 }
 
 function queue(scope, issues) {
-  const ready = issues.filter(i => matches(scope, i) && i.state === 'Ready' && clear(i)
+  const candidates = issues.filter(i => matches(scope, i) && i.state === 'Ready' && unheld(i)
     && i.claim === null && i.openPR === false && eligible(i));
+  if (candidates.some(i => !validLabels(i))) throw Error('Incomplete queue metadata');
+  const ready = candidates.filter(i => !labeled(i));
   const age = i => i.migrated ? i.originalCreatedAt : i.createdAt;
   const alarm = i => i.labels.some(l => /^alarm-[123]$/.test(l));
-  if (ready.some(i => typeof i.migrated !== 'boolean' || !date(age(i)) ||
-    !Array.isArray(i.labels) || !i.labels.every(present))) throw Error('Incomplete queue metadata');
+  if (ready.some(i => typeof i.migrated !== 'boolean' || !date(age(i))))
+    throw Error('Incomplete queue metadata');
   return ready.sort((a, b) => Number(alarm(b)) - Number(alarm(a)) ||
     Date.parse(age(a)) - Date.parse(age(b)) || (a.id < b.id ? -1 : 1)).map(i => i.id);
 }
@@ -61,7 +67,9 @@ function queue(scope, issues) {
 function decision(state, runtime) {
   const automated = runtime?.automated ?? runtime?.scheduled;
   const park = automated === true && runtime.alexPresent === false;
-  return { state: park ? 'Waiting on Alex' : state, askInSession: !park, pendingDecision: true };
+  if (park) return { state: 'Waiting on Alex', askInSession: false, pendingDecision: true };
+  return { state, askInSession: true, pendingDecision: true,
+    ...(state === 'Waiting on Alex' ? {} : { addLabel: decisionLabel }) };
 }
 
 // A new finding can be complete enough to track before it can be reproduced.
@@ -234,12 +242,17 @@ export function check({ action, scope, issues, report, batch, evidence, runtime,
     case 'preflight': return preflight(scope, runtime);
     case 'intake': return intake(scope, issues, report, runtime);
     case 'decision':
-      if (!single || i.pendingDecision !== true || !present(i.version) ||
+      if (!single || !validLabels(i) || (!labeled(i) && i.pendingDecision !== true) || !present(i.version) ||
           ![i.hold, i.prHold, i.blocked].every(flag => typeof flag === 'boolean')) return false;
       if (i.state === 'Waiting on Alex')
         return runtime?.alexPresent === true && decision(i.state, runtime);
-      if (i.hold || i.prHold || i.blocked || !states.includes(i.state) || ['Draft', 'Deferred', 'Blocked',
-            'Canceled', 'Duplicate', 'Done'].includes(i.state)) return false;
+      if (!states.includes(i.state) || ['Draft', 'Deferred', 'Canceled', 'Duplicate', 'Done'].includes(i.state))
+        return false;
+      if (labeled(i))
+        return runtime?.alexPresent === true && { state: i.state, askInSession: true, pendingDecision: true };
+      if (i.hold || i.prHold) return false;
+      if (i.blocked || i.state === 'Blocked')
+        return i.state === 'Blocked' && i.blocked && runtime?.alexPresent === true && decision(i.state, runtime);
       return decision(i.state, runtime);
     case 'checkpoint': return issues.length === 1 && checkpoint(scope, i, remote);
     case 'resume': return one && recorded(scope, i, remote, saved);
@@ -278,14 +291,16 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     console.log(`node ${process.argv[1]} [action] < snapshot.json
 Use live, trusted JSON {scope, issues, ...} from the runner. No writes or credentials.
 scope = {workspace, teams, repository, checkout, base, complete} with matching repository IDs.
-issues[] = {id, workspace, team, repository, state, hold, prHold, blocked, version, ...}
+issues[] = {id, workspace, team, repository, state, hold, prHold, blocked, version, pendingDecision, labels, ...}
+Supply all live label names. Resolve Alex decision in runtime.labels. It blocks work even if the flag is false.
 preflight   Check scheduled runtime, live IDs, tracker, privacy and coordination
-intake      Return {create, state?, askInSession?, pendingDecision?}. Pass matching issues only.
+intake      Return {create, state?, askInSession?, pendingDecision?, addLabel?}. Pass matching issues only.
             report = {workspace, team, repository, kind, duplicate, openPR, pendingDecision, missing}
             kind = scan | written | draft | clean. List missing details by name, [] if complete.
             Set duplicate and openPR false only after checking the source, symptom and prior work.
             No creation on a match. Preserve existing claims and holds.
-decision    For one existing issue with pendingDecision=true, return {state, askInSession, pendingDecision}.
+decision    For an existing question, return {state, askInSession, pendingDecision, addLabel?}.
+            Add just that label. Record the answer before removing it. Preserve all other labels and holds.
             Both actions use current host runtime {automated, alexPresent}. scheduled can supply automated.
             Set alexPresent=true when Alex starts, drives or watches. Only unattended automation parks work.
             Otherwise ask in session and keep the stage. Preserve pendingDecision until Alex answers.

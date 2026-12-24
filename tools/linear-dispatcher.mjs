@@ -118,7 +118,7 @@ export function dispatcher(directory, id) {
       repository: scope.repository, version, state: 'Ready', claim: null, hold: false, blocked: false,
       pendingDecision: false, prHold: false, openPR: false });
     return withIssue(scope, issueId, async () => {
-      let attempted = false, refused = false, saved;
+      let attempted = false, refused = false, saved, labels;
       const lease = { executor, token, expiresAt };
       if (run.session !== undefined) lease.session = run.session;
       let accepted;
@@ -129,7 +129,8 @@ export function dispatcher(directory, id) {
             if (refused) return { id: null };
             const current = await read(key);
             if (attempted) saved = current;
-            else if (current.version !== version) return { id: null };
+            else if (current.version !== version || !Array.isArray(current.labels)) return { id: null };
+            else labels = Object.freeze([...current.labels]);
             if (current.pendingDecision !== false || current.independentlyTestable !== true ||
                 current.duplicate !== false || current.newScope !== false ||
                 !(current.defect === false || (current.defect === true && current.reproduced === true)))
@@ -142,7 +143,7 @@ export function dispatcher(directory, id) {
             try {
               // false means a definitive no-write. All other outcomes must
               // match the fresh lease on Linear, including lost responses.
-              refused = await writeIfReady(expected, patch) === false;
+              refused = await writeIfReady(Object.freeze({ ...expected, labels }), patch) === false;
             }
             catch { /* A lost response may follow a successful write. Read back exactly once. */ }
           },
@@ -172,7 +173,7 @@ Include matching scope.slug and runtime.slug. Set coordination.conditionalClaims
 after verifying the writer can condition the change on the same unheld Ready version.
 Import dispatcher(directory, id). Use claim(scope, issueId, run, {read, writeIfReady}, runtime).
 Pass the selected version in run.version. writeIfReady(expected, patch) must enforce
-the conditions at commit or refuse with false. Never use unconditional issueUpdate.
+the conditions including exact live labels at commit or refuse with false. Never use unconditional issueUpdate.
 A denial returns false. Start only on
 confirmed readback with the returned lease version. Use withIssue(scope, issueId, fn)
 for checkpoints and withPromotion(scope, fn) around the complete promotion gate.

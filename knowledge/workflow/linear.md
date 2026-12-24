@@ -14,9 +14,9 @@ Keep engineering work in Linear and private details off public branches.
   clears holds. Use Blocked for technical dependencies.
 - For new scope, judgment or Alex-only acceptance, set `pendingDecision`.
   Use `decision` on existing issues. Pass fresh host context to both commands.
-  When Alex starts, drives or watches, ask in chat and keep the stage. Only
-  unattended automation uses Waiting on Alex. Carry the question and flag
-  through handoffs until answered. Continue independent work.
+  When Alex is present, ask in chat, keep the stage and apply `addLabel`.
+  Only unattended automation uses Waiting on Alex. Supply all live label names.
+  Keep `Alex decision` and the pending flag until the answer is recorded.
 - Run `ready` before Ready. Use `queue` for alarms then oldest or a named target.
   Limit work to the request. Claim exclusively via the shared lock or designated
   dispatcher. Record `session codex` or `session claude` when available.
