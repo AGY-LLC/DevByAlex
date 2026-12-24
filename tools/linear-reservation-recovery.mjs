@@ -2,8 +2,10 @@
 // The host binds its route, run, revision and epoch before invoking this function.
 // store.cas(key, expectedRevision, row) compares and writes on the primary.
 // authorize must authenticate the exact operation independently of tracker text.
-// writeIfCurrent must condition the two-field patch on the entire live snapshot,
-// including issue version, PR holds and owner, or refuse. Never use blind updates.
+// Every authorization edit (including revocation) rotates grantRevision.
+// writeIfCurrent(snapshot, patch, seal, grantRevision) must atomically check
+// the snapshot, live grant revision and seal, and save both receipt IDs.
+// Never adapt an unconditional tracker update or rely on a separate pre-read.
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
 import { check } from '../knowledge/workflow/linear.mjs';
@@ -68,14 +70,15 @@ export async function recoverReservation(input, { store, read, authorize, writeI
     const prior = structuredClone(await store.get(key));
     if (!matches(prior, request)) return deny('stale');
     const snapshot = structuredClone(await read(issueId));
-    const allowed = async () => permitted(prior, request, snapshot, await authorize(structuredClone(request)));
-    if (!await allowed()) return deny('denied');
+    const grant = structuredClone(await authorize(structuredClone(request)));
+    if (!uuid(grant?.grantRevision) || !permitted(prior, request, snapshot, grant)) return deny('denied');
+    const current = async () => same(await authorize(structuredClone(request)), grant);
     const now = clock();
     const release = operation === 'release';
     if (!fresh(now) || (!release && prior.expiresAt > now)) return deny('invalid');
     // This compare-and-set is the exclusive lock. The ordinary coordinator
     // cannot confirm, renew or release a row pending 'recovery'.
-    const sealed = { ...prior, state: 'sealed', pending: 'recovery', rev: randomUUID() };
+    const sealed = { ...prior, state: 'sealed', pending: 'recovery', rev: randomUUID(), grantRevision: grant.grantRevision };
     if (!await replace(store, key, revision, sealed)) return deny('contended');
     const nextEpoch = randomUUID();
     const expiresAt = now + lifetime;
@@ -83,23 +86,23 @@ export async function recoverReservation(input, { store, read, authorize, writeI
       claim: { ...snapshot.claim, epoch: nextEpoch, expiresAt: new Date(expiresAt).toISOString() },
       executorLabel: prior.executor
     };
-    if (!same(await read(issueId), snapshot) || !await allowed() ||
-        !same(await store.get(key), sealed) || !fresh(clock())) return deny('reconcile');
+    if (!same(await read(issueId), snapshot) || !same(await store.get(key), sealed) ||
+        !await current() || !fresh(clock())) return deny('reconcile');
     try {
       // The adapter records the transition ID atomically alongside the patch.
       // Include that receipt in read() without copying issue text into the store.
-      if (await writeIfCurrent(structuredClone(snapshot), structuredClone(patch), sealed.rev) === false)
+      if (await writeIfCurrent(structuredClone(snapshot), structuredClone(patch), sealed.rev, grant.grantRevision) === false)
         return deny('reconcile');
     } catch { /* Inspect the receipt even after a lost response. */ }
     const after = structuredClone(await read(issueId));
     if (!text(after.version) || after.version === run.version ||
-        !same(after, { ...snapshot, ...patch, version: after.version, recoveryId: sealed.rev }) ||
-        !fresh(clock())) return deny('reconcile');
+        !same(after, { ...snapshot, ...patch, version: after.version, recoveryId: sealed.rev,
+          recoveryGrant: grant.grantRevision }) || !await current() || !fresh(clock())) return deny('reconcile');
     const result = { ...prior, state: release ? 'released' : 'held', epoch: nextEpoch,
       rev: randomUUID(), version: after.version, expiresAt: release ? prior.expiresAt : expiresAt };
     try {
       if (!await replace(store, key, sealed.rev, result) || !same(await read(issueId), after) ||
-          !same(await store.get(key), result) || !fresh(clock())) throw Error();
+          !same(await store.get(key), result) || !await current() || !fresh(clock())) throw Error();
     } catch {
       // A late edit or lost read must never quarantine a newer reservation.
       await store.cas(key, result.rev, { ...result, state: 'reconcile', rev: randomUUID() });

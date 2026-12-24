@@ -18,7 +18,7 @@ function fixture(operation = 'renew') {
     executorLabel: claim.executor, claim: { ...claim, epoch }, hold: false, prHold: false, blocked: false,
     pendingDecision: false, duplicate: false, defect: true, reproduced: true, newScope: false,
     independentlyTestable: true, verifiedScope: true, openPR: true, pr: 13 };
-  const auth = { principal: row.principal, operation, issueId, token: run.token, session, epoch, revision,
+  const auth = { grantRevision: randomUUID(), principal: row.principal, operation, issueId, token: run.token, session, epoch, revision,
     version: run.version, handoffSaved: true, ownerVerified: true, ownerReleased: true,
     remoteReconciled: true, localPreserved: true, revoked: false };
   const input = { scope, operation, issueId, run, epoch, revision };
@@ -35,11 +35,12 @@ function fixture(operation = 'renew') {
   const host = {
     store, clock: () => state.now, authorize: async () => structuredClone(auth),
     read: async id => id === issueId ? structuredClone(state.issue) : null,
-    async writeIfCurrent(expected, patch, recoveryId) {
-      if (!same(expected, state.issue) || state.row.state !== 'sealed' || state.row.rev !== recoveryId) return false;
+    async writeIfCurrent(expected, patch, recoveryId, recoveryGrant) {
+      if (recoveryGrant !== auth.grantRevision || recoveryGrant !== state.row.grantRevision ||
+          !same(expected, state.issue) || state.row.state !== 'sealed' || state.row.rev !== recoveryId) return false;
       assert.deepEqual(Object.keys(patch).sort(), ['claim', 'executorLabel']);
       state.writes++;
-      state.issue = { ...expected, ...patch, recoveryId, version: 'v6' };
+      state.issue = { ...expected, ...patch, recoveryId, recoveryGrant, version: 'v6' };
       return true;
     }
   };
@@ -74,7 +75,7 @@ test('reject changed owner, routing, session, epoch, decision, missing proof and
   for (const mutate of [
     f => { f.input.issueId = randomUUID(); }, f => { f.input.scope.base = 'main'; },
     f => { f.input.scope.checkout = '2'; }, f => { f.input.scope.teams.push(randomUUID()); },
-    f => { f.input.scope.slug = 'example/other'; }, f => { f.auth.principal = 'other'; },
+    f => { f.input.scope.slug = 'example/other'; }, f => { f.auth.principal = 'other'; }, f => { delete f.auth.grantRevision; },
     f => { f.auth.session = 'codex:' + randomUUID(); }, f => { f.auth.ownerVerified = false; },
     f => { f.auth.localPreserved = false; }, f => { f.auth.remoteReconciled = false; },
     f => { f.auth.revoked = true; }, f => { f.auth.token = randomUUID(); },
@@ -112,7 +113,7 @@ test('handoff preserves stages, holds, decisions and PRs, including manual relea
       assert.equal(r.canStart, false);
       assert.equal(f.state.row.state, 'released');
       assert.deepEqual(f.state.issue, { ...before, version: 'v6', claim: null, executorLabel: null,
-        recoveryId: f.state.issue.recoveryId });
+        recoveryId: f.state.issue.recoveryId, recoveryGrant: f.auth.grantRevision });
       assert.equal((await f.run()).ok, false);
     }
   }
@@ -163,5 +164,33 @@ test('a changed hold, withdrawn authorization, timeout or incomplete receipt lea
     if (kind === 'race') assert.equal(f.state.row.rev, successor);
     else assert(['sealed', 'reconcile'].includes(f.state.row.state), kind);
     assert.equal((await f.run()).ok, false);
+  }
+});
+
+test('withdrawal during the last store read or inside the conditional update refuses renewal and release', async () => {
+  for (const action of ['renew', 'release']) {
+    for (const point of ['read', 'write', 'after']) {
+      const f = fixture(action);
+      const withdraw = () => {
+        f.auth.grantRevision = randomUUID();
+        if (action === 'release') f.auth.ownerReleased = false;
+        else f.auth.revoked = true;
+      };
+      const { get } = f.host.store, { writeIfCurrent } = f.host;
+      let reads = 0;
+      f.host.store.get = async key => {
+        if (++reads === 3 && point === 'read') withdraw();
+        return get(key);
+      };
+      f.host.writeIfCurrent = async (...args) => {
+        if (point === 'write') withdraw();
+        const ok = await writeIfCurrent(...args);
+        if (point === 'after') withdraw();
+        return ok;
+      };
+      assert.deepEqual(await f.run(), { ok: false, reason: 'reconcile', canStart: false });
+      assert.equal(f.state.row.state, 'sealed');
+      assert.equal(f.state.writes, point === 'after' ? 1 : 0);
+    }
   }
 });
