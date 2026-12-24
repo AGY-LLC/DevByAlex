@@ -19,7 +19,11 @@ Keep engineering work in Linear and private details off public branches.
   through handoffs until answered. Continue independent work.
 - Run `ready` before Ready. Use `queue` for alarms then oldest or a named target.
   Limit work to the request. Claim exclusively via the shared lock or designated
-  dispatcher. Use `claim` with fresh readback, then `start`. Reconcile stale leases.
+  dispatcher. Record `session codex` or `session claude` when available.
+  Use `claim` with fresh readback, then `start`. Expiry stops actions and preserves
+  ownership. Run `recover` under lock after reconciling local and remote work.
+  Renew only for the original verified session. Release only on explicit handoff
+  or Alex's manual release of a revoked run. Preserve the delivery stage and PR.
 - Check `publish` before pushing. After **every push**, PR, review, CI change,
   merge, deployment, blocker or handoff, upsert `checkpoint` links, executor,
   results and next action on the issue by key. Keep previous commit links.

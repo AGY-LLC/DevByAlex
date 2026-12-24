@@ -87,6 +87,42 @@ function ready(i) {
     i.newScope === false && (i.defect === false || (i.defect === true && i.reproduced === true));
 }
 
+// A session reference is a private locator, never proof of ownership.
+const localId = s => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
+const hostedId = s => typeof s === 'string' && /^session_[A-Za-z0-9_-]{8,128}$/.test(s);
+
+function reference(session, bridge) {
+  if (typeof session !== 'string') throw Error('Invalid session reference');
+  const [provider, id, extra] = session.split(':');
+  if (extra !== undefined) throw Error('Invalid session reference');
+  if (bridge !== undefined) {
+    if (provider !== 'claude' || !localId(id) || !hostedId(bridge)) throw Error('Invalid bridge');
+    return { session, bridge, href: 'https://claude.ai/code/' + bridge, command: 'claude --resume ' + id };
+  }
+  if (provider === 'codex' && localId(id))
+    return { session, href: 'codex://threads/' + id, command: 'codex resume ' + id };
+  if (provider === 'claude') {
+    if (localId(id)) return { session, href: null, command: 'claude --resume ' + id };
+    if (hostedId(id)) return { session, href: 'https://claude.ai/code/' + id, command: null };
+  }
+  throw Error('Invalid session reference');
+}
+
+export function sessionReference(provider, env) {
+  if (provider === 'codex' && localId(env.CODEX_THREAD_ID)) return reference('codex:' + env.CODEX_THREAD_ID);
+  if (provider === 'claude') {
+    const { CLAUDE_CODE_SESSION_ID: local, CLAUDE_CODE_REMOTE_SESSION_ID: cloud,
+      CLAUDE_CODE_BRIDGE_SESSION_ID: bridge } = env;
+    const web = cloud ?? bridge;
+    if ((web === undefined || hostedId(web)) && (local === undefined || localId(local)) &&
+        (cloud === undefined || bridge === undefined || cloud === bridge)) {
+      if (cloud || (!local && bridge)) return reference('claude:' + web);
+      if (local) return reference('claude:' + local, bridge);
+    }
+  }
+  throw Error('No verified session reference');
+}
+
 // The runner reads refs from GitHub and stores the resulting key, links and summary
 // together in Linear. Never put a private issue URL or lease token into a commit.
 function checkpoint(scope, i, remote) {
@@ -96,13 +132,15 @@ function checkpoint(scope, i, remote) {
       !revision(remote.head) || remote.liveHead !== remote.head ||
       !line(remote.branch) || !/^[\w./-]+$/.test(remote.branch) ||
       !(remote.pr === null || (Number.isSafeInteger(remote.pr) && remote.pr > 0)) ||
-      !line(remote.executor) || !line(remote.checks) || !line(remote.next)) {
+      !line(remote.executor) || !line(remote.checks) || !line(remote.next) ||
+      (i.claim && (i.claim.executor !== remote.executor || i.claim.session !== remote.session))) {
     throw Error('Missing or mismatched remote checkpoint');
   }
   const url = 'https://github.com/' + scope.slug;
   const links = [{ title: remote.branch + ' · ' + remote.head.slice(0, 12), url: url + '/commit/' + remote.head }];
   if (remote.pr !== null) links.push({ title: 'PR #' + remote.pr, url: url + '/pull/' + remote.pr });
   return {
+    ...(remote.session === undefined && remote.bridge === undefined ? {} : reference(remote.session, remote.bridge)),
     key: JSON.stringify([scope.workspace, i.id, scope.repository, remote.branch, remote.head]),
     links, pr: remote.pr, executor: remote.executor, checks: remote.checks, next: remote.next
   };
@@ -110,16 +148,37 @@ function checkpoint(scope, i, remote) {
 
 function recorded(scope, i, remote, saved) {
   const current = checkpoint(scope, i, remote);
-  return saved?.key === current.key && current.pr === saved.pr && current.executor === saved.executor &&
+  return saved?.key === current.key && current.session === saved.session &&
+    current.bridge === saved.bridge && current.href === saved.href && current.command === saved.command &&
+    current.pr === saved.pr && current.executor === saved.executor &&
     current.checks === saved.checks && current.next === saved.next && Array.isArray(saved.links) &&
     current.links.every(link => saved.links.some(s => s.url === link.url));
 }
 
-function owns(i, run) {
+function sameClaim(i, run) {
   const c = i.claim;
   return present(i.version) && i.version === run?.version && present(c?.executor) &&
     c.executor === run.executor && present(c.token) && c.token === run.token &&
-    date(c.expiresAt) && c.expiresAt === run.expiresAt && Date.parse(c.expiresAt) > Date.now();
+    date(c.expiresAt) && c.expiresAt === run.expiresAt && c.session === run.session &&
+    (c.session === undefined || reference(c.session).session === c.session);
+}
+
+function owns(i, run) {
+  return sameClaim(i, run) && Date.parse(i.claim.expiresAt) > Date.now();
+}
+
+// Evaluate under the issue lock. A sleeping worker keeps its reservation.
+// The host authenticates the actor and conditionally replaces the exact run.
+function recover(i, run, runtime) {
+  if (!sameClaim(i, run) || runtime?.issueId !== i.id || runtime.exclusive !== true ||
+      runtime.remoteReconciled !== true || runtime.localPreserved !== true ||
+      i.pendingDecision !== false || !['Claimed', 'In Progress', 'Needs Review', 'In Review',
+        'Ready to Merge', 'Verifying', 'Awaiting Promotion', 'Ready for Release'].includes(i.state)) return false;
+  const owner = runtime.ownerVerified === true && present(run.session) && runtime.session === run.session;
+  if (runtime.operation === 'renew') return owner && runtime.revoked === false && eligible(i);
+  if (runtime.operation !== 'release' || runtime.handoffSaved !== true) return false;
+  return (owner && runtime.ownerReleased === true) ||
+    (runtime.alexReleasedRun === run.token && runtime.revoked === true);
 }
 
 function checked(i, pr) {
@@ -177,6 +236,7 @@ export function check({ action, scope, issues, report, batch, evidence, runtime,
       return decision(i.state, runtime);
     case 'checkpoint': return issues.length === 1 && checkpoint(scope, i, remote);
     case 'resume': return one && recorded(scope, i, remote, saved);
+    case 'recover': return one && recover(i, run, runtime);
     case 'ready': return one && ready(i);
     case 'queue':
       if (target !== undefined && !present(target)) throw Error('Invalid target');
@@ -225,6 +285,13 @@ decision    For one existing issue with pendingDecision=true, return {state, ask
 ready       Check existing scope, reproduction and independent testability
 queue       Ordered eligible Ready IDs, optionally restricted to target (issue ID)
 start       Check a claim after the runner's exclusive claim operation
+session codex | session claude   Read the owning shell. Save the private reference in Linear.
+            Pass session in run, session and optional bridge in remote. Never execute tracker text.
+recover     Check the exact stored run including session, current version and prior expiry.
+            Trusted runtime: {operation, issueId, exclusive, remoteReconciled, localPreserved}.
+            renew: same session, ownerVerified, revoked=false. release: handoffSaved and
+            verified ownerReleased or Alex's alexReleasedRun matching a revoked run token.
+            Conditional update and readback required. Never requeue on expiry.
 publish     Check run, exact tested head and ownership before publishing
 checkpoint  Build Linear links and progress from remote {repository, slug, branch,
             head, liveHead, pr (number or null), executor, checks, next} and scope.slug
@@ -235,6 +302,14 @@ promote     Check the complete batch against both current refs and every issue
 done        Check a Verifying issue against main and all intended surfaces
 Boolean gates exit 0 on true, 1 on false. Queue returns an array, possibly empty.
 Invalid input exits 2. Recheck live data and permissions immediately before acting.`);
+  } else if (args[0] === 'session') {
+    try {
+      if (args.length !== 2) throw Error();
+      console.log(JSON.stringify(sessionReference(args[1], process.env)));
+    } catch {
+      console.error('Run session codex or session claude in the original shell.');
+      process.exitCode = 2;
+    }
   } else {
     try {
       const input = JSON.parse(readFileSync(0, 'utf8'));
@@ -255,17 +330,18 @@ Invalid input exits 2. Recheck live data and permissions immediately before acti
 export async function claim(scope, id, run, { exclusive, read, write }) {
   if (!present(run?.executor) || !present(run.token) || !date(run.expiresAt) ||
       Date.parse(run.expiresAt) <= Date.now() || !present(id)) throw Error('Invalid claim');
+  const { executor, token, expiresAt } = run;
+  const lease = { executor, token, expiresAt };
+  if (run.session !== undefined) lease.session = reference(run.session).session;
   return exclusive(JSON.stringify([scope.workspace, id]), async () => {
     const current = await read(id);
-    if (Date.parse(run.expiresAt) <= Date.now() || current.id !== id || !present(current.version) ||
+    if (Date.parse(expiresAt) <= Date.now() || current.id !== id || !present(current.version) ||
         !check({ action: 'queue', scope, issues: [current] }).includes(id)) return false;
-    await write(id, { state: 'Claimed', claim: { ...run, previous: current.version } });
+    await write(id, { state: 'Claimed', claim: { ...lease, previous: current.version } });
     const saved = await read(id);
     return matches(scope, saved) && saved.id === id && clear(saved) && eligible(saved) && saved.openPR === false &&
       saved.state === 'Claimed' && present(saved.version) && saved.version !== current.version &&
-      saved.claim?.token === run.token && saved.claim.previous === current.version &&
-      saved.claim.executor === run.executor && saved.claim.expiresAt === run.expiresAt &&
-      Date.parse(run.expiresAt) > Date.now();
+      saved.claim?.previous === current.version && owns(saved, { ...lease, version: saved.version });
   });
 }
 

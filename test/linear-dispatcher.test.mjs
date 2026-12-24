@@ -79,6 +79,19 @@ test('the same issue cannot be claimed by another process, even under another te
   assert(!readFileSync(join(dir, 'dispatcher.json'), 'utf8').includes(run.token));
 });
 
+test('dispatcher preserves a verified session without copying unrelated run fields', async t => {
+  const { host, runtime } = fixture(t);
+  const session = 'codex:' + randomUUID();
+  let current = ready;
+  const result = await host.claim(scope, issue, { ...run, session, extra: 'private' }, {
+    read: () => current,
+    writeIfReady: (_, patch) => { current = { ...current, ...patch, version: 'two' }; }
+  }, runtime);
+  assert.deepEqual(result, { ...run, session, version: 'two' });
+  assert.equal(current.claim.session, session);
+  assert.equal(current.claim.extra, undefined);
+});
+
 test('an interrupted process leaves a barrier, even on fresh dispatcher startup', async t => {
   const { dir, id } = fixture(t);
   const crashed = child('await host.withIssue(scope, issue, () => process.exit(21));', { dir, id, scope, issue });

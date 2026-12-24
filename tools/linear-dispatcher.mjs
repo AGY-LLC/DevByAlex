@@ -120,6 +120,7 @@ export function dispatcher(directory, id) {
     return withIssue(scope, issueId, async () => {
       let attempted = false, refused = false, saved;
       const lease = { executor, token, expiresAt };
+      if (run.session !== undefined) lease.session = run.session;
       let accepted;
       try {
         accepted = await claim(scope, issueId, lease, {
