@@ -172,11 +172,15 @@ function owns(i, run) {
 function recover(i, run, runtime) {
   if (!sameClaim(i, run) || runtime?.issueId !== i.id || runtime.exclusive !== true ||
       runtime.remoteReconciled !== true || runtime.localPreserved !== true ||
-      i.pendingDecision !== false || !['Claimed', 'In Progress', 'Needs Review', 'In Review',
-        'Ready to Merge', 'Verifying', 'Awaiting Promotion', 'Ready for Release'].includes(i.state)) return false;
+      ![i.hold, i.prHold, i.blocked, i.pendingDecision].every(flag => typeof flag === 'boolean')) return false;
+  const active = ['Claimed', 'In Progress', 'Needs Review', 'In Review',
+    'Ready to Merge', 'Verifying', 'Awaiting Promotion', 'Ready for Release'].includes(i.state);
   const owner = runtime.ownerVerified === true && present(run.session) && runtime.session === run.session;
-  if (runtime.operation === 'renew') return owner && runtime.revoked === false && eligible(i);
-  if (runtime.operation !== 'release' || runtime.handoffSaved !== true) return false;
+  if (runtime.operation === 'renew')
+    return active && clear(i) && owner && runtime.revoked === false && eligible(i);
+  // Release authorizes removal of this claim only. Preserve all other fields.
+  if (runtime.operation !== 'release' || runtime.handoffSaved !== true ||
+      !(active || ['Waiting on Alex', 'Blocked', 'Deferred'].includes(i.state))) return false;
   return (owner && runtime.ownerReleased === true) ||
     (runtime.alexReleasedRun === run.token && runtime.revoked === true);
 }
@@ -224,19 +228,22 @@ export function check({ action, scope, issues, report, batch, evidence, runtime,
       scope.repository !== scope.checkout || scope.complete !== true || !Array.isArray(issues) ||
       (issues.length && !unique(issues.map(i => i.id)))) throw Error('Invalid context or incomplete data');
   const i = issues[0];
-  const one = issues.length === 1 && matches(scope, i) && clear(i);
+  const single = issues.length === 1 && matches(scope, i);
+  const one = single && clear(i);
   switch (action) {
     case 'preflight': return preflight(scope, runtime);
     case 'intake': return intake(scope, issues, report, runtime);
     case 'decision':
-      if (issues.length !== 1 || !matches(scope, i) || i.pendingDecision !== true ||
-          !present(i.version) || i.hold !== false || i.prHold !== false || i.blocked !== false ||
-          !states.includes(i.state) || ['Draft', 'Deferred', 'Blocked', 'Waiting on Alex',
+      if (!single || i.pendingDecision !== true || !present(i.version) ||
+          ![i.hold, i.prHold, i.blocked].every(flag => typeof flag === 'boolean')) return false;
+      if (i.state === 'Waiting on Alex')
+        return runtime?.alexPresent === true && decision(i.state, runtime);
+      if (i.hold || i.prHold || i.blocked || !states.includes(i.state) || ['Draft', 'Deferred', 'Blocked',
             'Canceled', 'Duplicate', 'Done'].includes(i.state)) return false;
       return decision(i.state, runtime);
     case 'checkpoint': return issues.length === 1 && checkpoint(scope, i, remote);
     case 'resume': return one && recorded(scope, i, remote, saved);
-    case 'recover': return one && recover(i, run, runtime);
+    case 'recover': return single && recover(i, run, runtime);
     case 'ready': return one && ready(i);
     case 'queue':
       if (target !== undefined && !present(target)) throw Error('Invalid target');
@@ -282,6 +289,7 @@ decision    For one existing issue with pendingDecision=true, return {state, ask
             Both actions use current host runtime {automated, alexPresent}. scheduled can supply automated.
             Set alexPresent=true when Alex starts, drives or watches. Only unattended automation parks work.
             Otherwise ask in session and keep the stage. Preserve pendingDecision until Alex answers.
+            When Alex joins, surface a parked question without moving the issue or clearing a hold.
 ready       Check existing scope, reproduction and independent testability
 queue       Ordered eligible Ready IDs, optionally restricted to target (issue ID)
 start       Check a claim after the runner's exclusive claim operation
@@ -291,6 +299,7 @@ recover     Check the exact stored run including session, current version and pr
             Trusted runtime: {operation, issueId, exclusive, remoteReconciled, localPreserved}.
             renew: same session, ownerVerified, revoked=false. release: handoffSaved and
             verified ownerReleased or Alex's alexReleasedRun matching a revoked run token.
+            Release only the claim. Preserve stage, holds, PR and pending decisions.
             Conditional update and readback required. Never requeue on expiry.
 publish     Check run, exact tested head and ownership before publishing
 checkpoint  Build Linear links and progress from remote {repository, slug, branch,

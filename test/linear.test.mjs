@@ -192,6 +192,30 @@ test('sleep keeps the reservation and requires fresh authorization before acting
   assert.equal(gate('publish', item, { run: expired }), false);
 });
 
+test('a handoff may release the exact claim while leaving decisions and holds intact', () => {
+  const owner = { ...run, session };
+  const runtime = { operation: 'release', issueId: task.id, exclusive: true, localPreserved: true,
+    remoteReconciled: true, handoffSaved: true, session, ownerVerified: true, ownerReleased: true, revoked: false };
+  const manual = { ...runtime, session: other, ownerVerified: false, ownerReleased: false,
+    alexReleasedRun: owner.token, revoked: true };
+  for (const patch of [{ pendingDecision: true }, { hold: true }, { prHold: true }, { blocked: true },
+    { state: 'Waiting on Alex', pendingDecision: true, hold: true }, { state: 'Blocked', blocked: true },
+    { state: 'Deferred' }]) {
+    const issue = Object.freeze({ ...task, claim: owner, ...patch });
+    const recover = runtime => gate('recover', issue, { run: owner, runtime });
+    assert.equal(recover(runtime), true);
+    assert.equal(recover(manual), true);
+    for (const invalid of [{ ...manual, revoked: false }, { ...manual, alexReleasedRun: 'other' },
+      { ...runtime, operation: 'renew' }, { ...runtime, ownerReleased: false }, { ...runtime, handoffSaved: false }])
+      assert.equal(recover(invalid), false);
+    assert.equal(gate('publish', issue, { run: owner }), false);
+    assert.deepEqual(queue({ ...issue, claim: null }), []);
+  }
+  for (const patch of [{ state: 'Done' }, { team: 'other' }, { version: '2' }, { prHold: null },
+    { pendingDecision: undefined }, { claim: null }])
+    assert.equal(gate('recover', { ...task, claim: owner, ...patch }, { run: owner, runtime }), false);
+});
+
 test('scheduled preflight checks actual runtime, routing, labels and exclusion', () => {
   const names = ['Draft','Triage','Open','Ready','Claimed','In Progress','Needs Review','In Review','Ready to Merge',
     'Verifying','Awaiting Promotion','Ready for Release','Done','Blocked','Waiting on Alex','Deferred','Canceled','Duplicate'];
@@ -254,7 +278,16 @@ test('asking in session preserves the stage and cannot bypass a hold or pending 
     assert.deepEqual(route({ state }, false),
       { state: 'Waiting on Alex', askInSession: false, pendingDecision: true });
   }
-  for (const state of ['Waiting on Alex', 'Draft', 'Deferred', 'Blocked', 'Done', 'Duplicate', 'Canceled', 'other'])
+  const parked = route({}, false);
+  for (const holds of [{}, { hold: true }, { hold: true, prHold: true }, { prHold: true, blocked: true }]) {
+    const item = Object.freeze({ ...pending, ...parked, ...holds });
+    assert.deepEqual(route(item), { ...parked, askInSession: true });
+    assert.equal(route(item, false), false);
+    assert.equal(gate('decision', item), false);
+    assert.equal(gate('publish', item), false);
+  }
+  for (const key of ['hold', 'prHold', 'blocked']) assert.equal(route({ ...parked, [key]: null }), false);
+  for (const state of ['Draft', 'Deferred', 'Blocked', 'Done', 'Duplicate', 'Canceled', 'other'])
     assert.equal(route({ state }), false);
   for (const patch of [{ hold: true }, { prHold: true }, { blocked: true }, { pendingDecision: false },
     { version: null }, { repository: '8' }]) assert.equal(route(patch, false), false);
