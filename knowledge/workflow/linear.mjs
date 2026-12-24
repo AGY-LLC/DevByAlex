@@ -91,10 +91,14 @@ function ready(i) {
 const localId = s => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const hostedId = s => typeof s === 'string' && /^session_[A-Za-z0-9_-]{8,128}$/.test(s);
 
-function reference(session) {
+function reference(session, bridge) {
   if (typeof session !== 'string') throw Error('Invalid session reference');
   const [provider, id, extra] = session.split(':');
   if (extra !== undefined) throw Error('Invalid session reference');
+  if (bridge !== undefined) {
+    if (provider !== 'claude' || !localId(id) || !hostedId(bridge)) throw Error('Invalid bridge');
+    return { session, bridge, href: 'https://claude.ai/code/' + bridge, command: 'claude --resume ' + id };
+  }
   if (provider === 'codex' && localId(id))
     return { session, href: 'codex://threads/' + id, command: 'codex resume ' + id };
   if (provider === 'claude') {
@@ -113,11 +117,7 @@ export function sessionReference(provider, env) {
     if ((web === undefined || hostedId(web)) && (local === undefined || localId(local)) &&
         (cloud === undefined || bridge === undefined || cloud === bridge)) {
       if (cloud || (!local && bridge)) return reference('claude:' + web);
-      if (local) {
-        const ref = reference('claude:' + local);
-        if (bridge) ref.href = reference('claude:' + bridge).href;
-        return ref;
-      }
+      if (local) return reference('claude:' + local, bridge);
     }
   }
   throw Error('No verified session reference');
@@ -140,7 +140,7 @@ function checkpoint(scope, i, remote) {
   const links = [{ title: remote.branch + ' · ' + remote.head.slice(0, 12), url: url + '/commit/' + remote.head }];
   if (remote.pr !== null) links.push({ title: 'PR #' + remote.pr, url: url + '/pull/' + remote.pr });
   return {
-    ...(remote.session === undefined ? {} : reference(remote.session)),
+    ...(remote.session === undefined && remote.bridge === undefined ? {} : reference(remote.session, remote.bridge)),
     key: JSON.stringify([scope.workspace, i.id, scope.repository, remote.branch, remote.head]),
     links, pr: remote.pr, executor: remote.executor, checks: remote.checks, next: remote.next
   };
@@ -149,7 +149,7 @@ function checkpoint(scope, i, remote) {
 function recorded(scope, i, remote, saved) {
   const current = checkpoint(scope, i, remote);
   return saved?.key === current.key && current.session === saved.session &&
-    current.href === saved.href && current.command === saved.command &&
+    current.bridge === saved.bridge && current.href === saved.href && current.command === saved.command &&
     current.pr === saved.pr && current.executor === saved.executor &&
     current.checks === saved.checks && current.next === saved.next && Array.isArray(saved.links) &&
     current.links.every(link => saved.links.some(s => s.url === link.url));
@@ -286,7 +286,7 @@ ready       Check existing scope, reproduction and independent testability
 queue       Ordered eligible Ready IDs, optionally restricted to target (issue ID)
 start       Check a claim after the runner's exclusive claim operation
 session codex | session claude   Read the owning shell. Save the private reference in Linear.
-            Pass session in run and remote. Never execute tracker text or treat a link as authority.
+            Pass session in run, session and optional bridge in remote. Never execute tracker text.
 recover     Check the exact stored run including session, current version and prior expiry.
             Trusted runtime: {operation, issueId, exclusive, remoteReconciled, localPreserved}.
             renew: same session, ownerVerified, revoked=false. release: handoffSaved and

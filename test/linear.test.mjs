@@ -114,7 +114,17 @@ test('only verified host IDs produce private references, with no transcript or u
   const cli = { session: other, href: null, command: 'claude --resume ' + local };
   const href = 'https://claude.ai/code/' + web;
   assert.deepEqual(sessionReference('claude', env), cli);
-  assert.deepEqual(sessionReference('claude', { ...env, CLAUDE_CODE_BRIDGE_SESSION_ID: web }), { ...cli, href });
+  const bridge = sessionReference('claude', { ...env, CLAUDE_CODE_BRIDGE_SESSION_ID: web });
+  assert.deepEqual(bridge, { ...cli, bridge: web, href });
+  const context = { remote: { ...remote, ...bridge } };
+  const item = { ...task, claim: { ...run, session: other } };
+  const saved = gate('checkpoint', item, context);
+  assert.equal(saved.href, href);
+  assert.equal(saved.command, cli.command);
+  assert.equal(gate('resume', item, { ...context, saved }), true);
+  assert.equal(gate('resume', item, { remote: { ...remote, session: other }, saved }), false);
+  assert.throws(() => gate('checkpoint', item, { remote: { ...context.remote, bridge: web + '/' } }));
+  assert.throws(() => gate('checkpoint', { ...task, claim: null }, { remote: { ...remote, session, bridge: web } }));
   assert.deepEqual(sessionReference('claude', { ...env, CLAUDE_CODE_REMOTE_SESSION_ID: web }),
     { session: 'claude:' + web, href, command: null });
   assert.throws(() => sessionReference('other', env));
