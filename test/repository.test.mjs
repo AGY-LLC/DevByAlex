@@ -76,6 +76,43 @@ test('rejects scattered Markdown, renamed notes and raw output without interpret
   for (const path of [...bad, 'renamed.md']) assert.ok(result.stderr.includes(JSON.stringify(path)), path);
 });
 
+test('a plugin can relocate only the root import and must retain it on later changes', t => {
+  const manifest = { '.claude-plugin/plugin.json': '{"name":"example"}' };
+  const project = '.claude/CLAUDE.md';
+  const { cwd, put, base, commit } = fixture(t, manifest);
+  rmSync(join(cwd, 'CLAUDE.md'));
+  put(project, '@../AGENTS.md\n');
+  const moved = commit();
+  assert.deepEqual(checkRepositoryFiles(cwd, base, moved), []);
+  put('AGENTS.md', 'Updated release policy.');
+  const edited = commit();
+  assert.ok(checkRepositoryFiles(cwd, base, edited).length);
+  assert.deepEqual(checkRepositoryFiles(cwd, moved, edited), []);
+  for (const text of ['@../../AGENTS.md', '@../AGENTS.md\nExtra instructions', '@README.md']) {
+    put(project, text);
+    const invalid = commit();
+    for (const from of [base, moved]) assert.ok(checkRepositoryFiles(cwd, from, invalid).length);
+  }
+  rmSync(join(cwd, project));
+  assert.ok(checkRepositoryFiles(cwd, moved, commit()).length);
+  symlinkSync('../AGENTS.md', join(cwd, project));
+  assert.ok(checkRepositoryFiles(cwd, moved, commit()).length);
+  rmSync(join(cwd, project));
+  put(project, '@../AGENTS.md\n');
+  put('CLAUDE.md', '@AGENTS.md\n');
+  assert.ok(checkRepositoryFiles(cwd, moved, commit()).length);
+});
+
+test('the plugin move cannot discard instructions or opt in through the candidate', t => {
+  for (const files of [{}, { '.claude-plugin/plugin.json': '{}', 'CLAUDE.md': 'Keep these instructions.' }]) {
+    const { cwd, put, base, commit } = fixture(t, files);
+    rmSync(join(cwd, 'CLAUDE.md'));
+    put('.claude-plugin/plugin.json', '{}');
+    put('.claude/CLAUDE.md', '@../AGENTS.md\n');
+    assert.ok(checkRepositoryFiles(cwd, base, commit()).length);
+  }
+});
+
 test('checks committed instruction bytes, keeps oversized exceptions local and protects pointers', t => {
   const large = '語'.repeat(2200);
   const { cwd, put, base, commit } = fixture(t, {

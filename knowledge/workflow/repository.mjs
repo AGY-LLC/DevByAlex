@@ -11,6 +11,7 @@ const regular = /^(?:100644|100755) blob /;
 const output = /(?:^|\/)(?:maestro-debug(?:-[^/]+)?|test-results|playwright-report|blob-report|verification-artifacts|allure-results|allure-report|\.nyc_output|coverage|cypress\/(?:screenshots|videos))(?:\/|$)/i;
 const rawFile = /(?:^|\/)(?:junit(?:[-.][^/]*)?\.xml|trace\.zip|lcov\.info|[^/]+\.log)$/i;
 const canonical = /^@AGENTS\.md(?:\r?\n)?$/;
+const pluginImport = /^@\.\.\/AGENTS\.md(?:\r?\n)?$/;
 const budget = 4096;
 const generatedPointer = [
   '## Engineering work in Linear', '',
@@ -110,7 +111,20 @@ function checkInstructions(cwd, before, after, report) {
     if (!blobs.has(entry)) blobs.set(entry, git(cwd, 'cat-file', 'blob', entry.split(' ')[2]));
     return blobs.get(entry);
   }
+  // Claude plugins reserve the root for distributable files. A project
+  // import in .claude/ still points to the same governed instructions.
+  const project = '.claude/CLAUDE.md';
+  const manifest = '.claude-plugin/plugin.json';
+  const relocating = !before.has(project) && canonical.test(read(before.get('CLAUDE.md'))) &&
+    before.get('AGENTS.md') === after.get('AGENTS.md');
+  const retained = !before.has('CLAUDE.md') && regular.test(before.get(manifest) ?? '') &&
+    pluginImport.test(read(before.get(project)));
+  const plugin = (relocating || retained) && !after.has('CLAUDE.md') &&
+    regular.test(before.get(manifest) ?? '') && regular.test(after.get(manifest) ?? '') &&
+    regular.test(after.get('AGENTS.md') ?? '') && pluginImport.test(read(after.get(project)));
+  if (retained && !plugin) report(project, 'keep the plugin project import pointing to the root AGENTS.md');
   for (const file of new Set([...before.keys(), ...after.keys()])) {
+    if (plugin && (file === 'CLAUDE.md' || file === project)) continue;
     const match = instruction.exec(file);
     if (!match) continue;
     const [, dir = '', role] = match;
