@@ -26,9 +26,9 @@ permissions. Local file instructions apply only in local queue mode.
   by an open PR or blocked. Follow the project's claim process when authorized.
   If the tracker is unavailable, report the gap. Never infer an empty backlog.
 - **Waiting on Alex** and the GitHub label `waiting-on-alex` park an issue
-  or PR. Do not claim, work or remove the marker. When a decision is needed,
-  summarize the question and recommendation once. Update the tracker only
-  when authorized. Continue independent work within the requested scope.
+  or PR. Only Alex clears an existing hold. If Alex starts, drives or watches
+  the session, ask once in chat and keep the stage. Only unattended automation
+  parks decisions there. Continue independent work within scope.
 - If a project uses local queues, use `docs/BUGS.md`, `TWEAKS.md` and
   `TODO.md`. References to these files in skills mean the corresponding
   tracker categories on tracker-backed projects. Never maintain two queues.

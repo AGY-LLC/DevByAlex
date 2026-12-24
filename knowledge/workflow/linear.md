@@ -11,8 +11,12 @@ Keep engineering work in Linear and private details off public branches.
   queue. Dedupe by source and symptom. Run `intake` before filing. Scan findings
   and written tasks go to Open. Use Triage only for missing details. Name the
   gaps and move to Open once filled. Keep Draft and Deferred parked. Only Alex
-  clears holds. Route new scope, judgment and Alex-only acceptance to Waiting on Alex.
-  Use Blocked for technical dependencies.
+  clears holds. Use Blocked for technical dependencies.
+- For new scope, judgment or Alex-only acceptance, set `pendingDecision`.
+  Use `decision` on existing issues. Pass fresh host context to both commands.
+  When Alex starts, drives or watches, ask in chat and keep the stage. Only
+  unattended automation uses Waiting on Alex. Carry the question and flag
+  through handoffs until answered. Continue independent work.
 - Run `ready` before Ready. Use `queue` for alarms then oldest or a named target.
   Limit work to the request. Claim exclusively via the shared lock or designated
   dispatcher. Use `claim` with fresh readback, then `start`. Reconcile stale leases.
