@@ -279,12 +279,14 @@ test('asking in session preserves the stage and cannot bypass a hold or pending 
       { state: 'Waiting on Alex', askInSession: false, pendingDecision: true });
   }
   const parked = route({}, false);
-  for (const hold of [false, true]) {
-    assert.deepEqual(route({ ...parked, hold }), { ...parked, askInSession: true });
-    assert.equal(route({ ...parked, hold }, false), false);
-    assert.equal(gate('decision', { ...pending, ...parked, hold }), false);
-    assert.equal(gate('publish', { ...pending, ...parked, hold }), false);
+  for (const holds of [{}, { hold: true }, { hold: true, prHold: true }, { prHold: true, blocked: true }]) {
+    const item = Object.freeze({ ...pending, ...parked, ...holds });
+    assert.deepEqual(route(item), { ...parked, askInSession: true });
+    assert.equal(route(item, false), false);
+    assert.equal(gate('decision', item), false);
+    assert.equal(gate('publish', item), false);
   }
+  for (const key of ['hold', 'prHold', 'blocked']) assert.equal(route({ ...parked, [key]: null }), false);
   for (const state of ['Draft', 'Deferred', 'Blocked', 'Done', 'Duplicate', 'Canceled', 'other'])
     assert.equal(route({ state }), false);
   for (const patch of [{ hold: true }, { prHold: true }, { blocked: true }, { pendingDecision: false },

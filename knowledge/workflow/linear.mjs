@@ -235,10 +235,10 @@ export function check({ action, scope, issues, report, batch, evidence, runtime,
     case 'intake': return intake(scope, issues, report, runtime);
     case 'decision':
       if (!single || i.pendingDecision !== true || !present(i.version) ||
-          i.prHold !== false || i.blocked !== false) return false;
+          ![i.hold, i.prHold, i.blocked].every(flag => typeof flag === 'boolean')) return false;
       if (i.state === 'Waiting on Alex')
-        return runtime?.alexPresent === true && typeof i.hold === 'boolean' && decision(i.state, runtime);
-      if (i.hold !== false || !states.includes(i.state) || ['Draft', 'Deferred', 'Blocked',
+        return runtime?.alexPresent === true && decision(i.state, runtime);
+      if (i.hold || i.prHold || i.blocked || !states.includes(i.state) || ['Draft', 'Deferred', 'Blocked',
             'Canceled', 'Duplicate', 'Done'].includes(i.state)) return false;
       return decision(i.state, runtime);
     case 'checkpoint': return issues.length === 1 && checkpoint(scope, i, remote);
