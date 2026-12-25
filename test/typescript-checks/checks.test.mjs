@@ -16,7 +16,7 @@ test("the installed TypeScript profile runs in the project's real linters and su
   const app = join(scratch, "fixture app");
   mkdirSync(source);
   mkdirSync(app);
-  for (const entry of ["install.sh", "skills", "agents", "templates", "knowledge", ".claude-plugin"]) {
+  for (const entry of ["install.sh", "installer.mjs", "skills", "agents", "templates", "knowledge", ".claude-plugin"]) {
     cpSync(join(repository, entry), join(source, entry), { recursive: true });
   }
 

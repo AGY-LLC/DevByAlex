@@ -13,8 +13,8 @@ metadata:
 ## Goal
 
 Every critical flow has an acceptance scenario that a runner can execute
-against staging without tribal knowledge: Playwright for web (`marketing/` and
-`web/`), Maestro for iOS and Android, both tied to one scenario document. It
+against staging with the project's supported surfaces. Use Playwright for
+web and Maestro for applicable native targets, tied to one scenario document. It
 starts from the golden-path flows the feature loop's e2e gate
 (`../../knowledge/workflow/e2e-gate.md`) already accreted in `e2e/acceptance/`
 and `.maestro/acceptance/`, and authors only the gaps.
@@ -26,13 +26,14 @@ Read `docs/IMPLEMENTATION_GUIDE.md`, the feature cards, the wireframe flows,
 ## Done when
 
 - `docs/ACCEPTANCE_TESTS.md` (from `../../templates/ACCEPTANCE_TESTS.md`)
-  covers the 3 to 5 core jobs, payment if any, account deletion and privacy
+  covers the 3 to 5 core jobs, applicable payments, account deletion and privacy
   controls, and key error paths, each as ordered steps with an explicit
   expected result per step, non-happy paths included. It has Preconditions
   (staging target, test accounts as env-var placeholders, seed data, reset),
   pass/fail per scenario with an overall go/no-go, a runner mapping, and
   teardown.
-- Authentication is covered exhaustively, not by one login flow: Create
+- Cover every applicable access decision. For a no-account product verify
+  remaining boundaries and omit sign-in scenarios. Where accounts apply, cover Create
   account and Sign in for every enabled method, recovery, the specified
   account-management posture, every role, ownership and tenant denial
   boundary, safe public failures and fresh-auth step-up. Every acceptance
@@ -44,10 +45,10 @@ Read `docs/IMPLEMENTATION_GUIDE.md`, the feature cards, the wireframe flows,
   inspection, third-party dashboards, real inboxes), automated through an API
   equivalent where one exists, and every expected result in the doc maps to an
   assertion or an explicit `[manual]` marker.
-- The suites are runnable: `npx playwright test --list` discovers every spec,
-  each Maestro flow passes a syntax check, and `test:acceptance:web` /
-  `test:acceptance:mobile` are in package.json and documented in
-  Preconditions.
+- List each supported surface and required manual step in the approved
+  scope per [staging evidence](../launch-verify/evidence.md). Check discovery
+  of web specs and syntax of native flows where applicable. Document each
+  configured command and prerequisite. Missing required runners are blockers.
 - STATUS has **Launch → Acceptance tests written** checked with a log line,
   and `## Next action` is `/launch-verify`.
 

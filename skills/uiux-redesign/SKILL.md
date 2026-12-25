@@ -1,6 +1,6 @@
 ---
 name: uiux-redesign
-description: "The application/rollout half of a restyle, sweeps a confirmed new style across an EXISTING app's every customer-facing screen. Runs after `/plan-design restyle` has re-picked the PRIMARY × SECONDARY and recorded the supersession in docs/DESIGN.md: this skill rewrites the docs/DESIGN.md token system (color, type, spacing, radius, shadow, motion, iconography, component states) to the new style, then sweeps every customer-facing surface (web + mobile app/ if present) to consume it, preferring token-level and shared-component changes that ripple over per-screen edits. It assesses each screen's alignment BEFORE touching it and deliberately leaves already-aligned surfaces unchanged (change is justified by divergence from the new tokens, never by the sweep advising it). It runs as code change through the normal validate loop, green suite at every stop, WCAG 2.2 AA floor re-verified on every changed surface, routes any regression or leftover divergence to fix-errors as an IDed RSTY-xxx queue, and MUST end with the screenshot gate: every swept surface screenshotted and vetted by the design-critic agent, looping on its CRIT-xxx findings until the critic passes before the restyle may be marked done. PRIMARY still wins every conflict, so structure/usability and the forms checklist are untouched; a restyle changes feeling, not the spine. Does NOT pick the style (that's /plan-design restyle) and does NOT self-approve. Use after a restyle decision is recorded, or when the user says 'roll out the new style', 'apply the redesign', 'sweep the screens', 'restyle every screen', or 'uiux-redesign'."
+description: "Apply an approved design change from plan-design restyle to the requested screens of an existing app. Prefer shared tokens and components. Preserve aligned screens, check accessibility, run regressions and have design-critic review captures before marking the work complete."
 argument-hint: "[optional: scope: a screen/area to limit the sweep to, or a platform: web | mobile | both (default both)]"
 license: MIT
 metadata:
@@ -163,15 +163,12 @@ not get a pass because it's "just visual":
   the affected screens, and re-submit: **loop until the critic passes.** No
   clean critic verdict → the restyle stays in-progress.
 
-### Step 7: Record, update STATUS, push
-- Note in `docs/DESIGN.md` (Decision log) that the new Style choice was **rolled
-  out across the screens**, dated: the *supersession* decision itself was already
-  recorded by `/plan-design restyle`; this is the application record, not a new
-  taste decision.
-- Update `docs/STATUS.md`: log what was swept and explicitly note which surfaces
-  were left **already-aligned** and why (so the skipped set is a recorded choice).
-- Push to the **working branch** (the one you're on / staging), never a protected
-  default. The style shift **never** overrides the two hard launch gates.
+### Step 7. Record and deliver the approved changes
+- Date the rollout in `docs/DESIGN.md`. Keep the original style decision.
+- Follow [project delivery](../../knowledge/workflow/delivery.md). Record changed
+  surfaces, evidence and reasons for skipping aligned surfaces in the tracker.
+  Use STATUS for local queues. Checkpoint each push in Linear on AGY projects.
+- Use a reviewed topic PR and preserve both hard launch gates.
 
 ## Guardrails
 
@@ -189,7 +186,6 @@ not get a pass because it's "just visual":
 - **No done without the critic.** Every swept surface is screenshotted and
   vetted by the `design-critic` agent; the restyle is only marked done on a
   clean pass. The sweeper never critiques its own screenshots.
-- **Working branch only**, and the two hard launch gates are never overridden.
 
 ## What this skill does NOT do
 

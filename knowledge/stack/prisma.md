@@ -3,7 +3,7 @@ id: stack-prisma
 title: "Prisma"
 summary: "Default ORM for Postgres projects. Pin ORM 7; read every migration's SQL; pool connections in serverless."
 tags: ["stack", "prisma"]
-updated: 2026-11-05
+updated: 2026-12-16
 ---
 # Prisma
 
@@ -11,7 +11,7 @@ updated: 2026-11-05
 
 ## Version: pin ORM 7
 
-- Install `prisma@7` and `@prisma/client@7`, never unpinned. npm's `latest` tag for `prisma` is the ORM 8 release candidate, whose CLI doesn't read `schema.prisma` and has no `generate`, `migrate dev` or `db push`. Never pin 6: it stops getting security patches 2026-11-19.
+- Install `prisma@7` and `@prisma/client@7`, never unpinned; before that install exists, run the CLI as `npx prisma@7` (e.g. `init`). npm's `latest` tag for `prisma` is the ORM 8 release candidate, whose CLI doesn't read `schema.prisma` and has no `generate`, `migrate dev` or `db push`. Never pin 6: its security patches ended 2026-11-19.
 - ORM 8 is a deliberate upgrade decision once it reaches GA, recorded in `docs/DECISIONS.md`, not something a fresh install picks up.
 
 ## ORM 7 setup (differs from 6)
@@ -25,7 +25,7 @@ updated: 2026-11-05
 ## Rules
 
 - **Read the generated migration SQL before it runs in production.** Prisma can pick a destructive path (drop and recreate) for a change that looks additive.
-- Pool connections in any serverless context: PgBouncer or the provider's pooled URL through the driver adapter. Prisma Accelerate retires 2026-12-01: don't use it.
+- Pool connections in any serverless context: PgBouncer or the provider's pooled URL through the driver adapter. Prisma Accelerate retired 2026-12-01: don't use it.
 - One client per process (a module-level singleton), never one per request.
 - Never run `prisma migrate reset` against a database with real user data. Before that point, resetting history is fine; after it, migrations are tracked.
 - Use `$transaction` for any multi-step write that must be atomic.

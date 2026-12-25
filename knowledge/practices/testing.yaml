@@ -3,10 +3,8 @@ _meta:
   type: doc
   title: "Best practice, Testing"
   summary: Outcomes-driven testing, a test is a claim about behavior. Enumerate every distinct outcome (success/failure/edge/security), pick the right kind of test, and review suites for the gaps that matter.
-  sensitivity: internal
-  read_scope: brain.read
   tags: [practice, engineering, testing, init, feature, review]
-  updated: 2026-05-30
+  updated: 2026-12-11
 
 practice:
   id: testing

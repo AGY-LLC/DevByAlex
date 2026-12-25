@@ -10,10 +10,9 @@ metadata:
 
 # plan-wireframes: Wireframe every feature (Penpot MCP)
 
-The third plan stage. Produces the wireframe artifact each feature is later
-validated against, so the app's flow is clear before the dev stage proceeds.
-Wireframes plus the implementation guide are the two artifacts Alex approves to
-unlock the dev stage.
+Record layout intent after the guide and applicable design work. Development
+requires Alex's approval of the spec, implementation guide and wireframes
+or a recorded wireframe exemption from Alex.
 
 **The boards are built once here, then refreshed only on demand** (see
 [`../../knowledge/workflow/penpot-wireframes.md`](../../knowledge/workflow/penpot-wireframes.md)).
@@ -30,11 +29,10 @@ binding style in `docs/DESIGN.md`.
 
 ## Step 0: is this app exempt?
 
-Read `docs/wireframes/README.md` first. If it carries a
-`**Penpot:** exempt (permanent)` declaration, **stop**: the wireframe gate is
-already satisfied for this app and it needs no boards (grounds and reasoning in
-[`../../knowledge/workflow/penpot-wireframes.md`](../../knowledge/workflow/penpot-wireframes.md)).
-Do not generate boards and do not backfill.
+Read `docs/wireframes/README.md`. Ignore the example inside the template
+comment. Only an active `**Penpot:** exempt (permanent)` declaration by
+Alex satisfies this gate without boards. Skip generation and preserve the
+declaration. Return after any applicable inventory refresh.
 If the app has since grown real UI that boards would inform, say so and let Alex
 reverse the exemption: **never self-exempt an app, and never self-revoke one.**
 
@@ -44,7 +42,7 @@ intent there) and leave the exemption block intact.
 
 ## Two modes: pick one first
 
-- **GENERATE** (greenfield / a feature with no UI yet): design new low-fidelity
+- **GENERATE** (new screens): design real-fidelity
   boards in Penpot from the spec's design/UX answers. **Needs a write-capable
   Penpot MCP.** This is the default for a blank app.
 - **CAPTURE** (integrated/existing repo that already has the UI built): the
@@ -119,7 +117,7 @@ in so later stages can reference them.
   back to `/plan-spec` rather than inventing tone/density.
 - `docs/IMPLEMENTATION_GUIDE.md`, `docs/features/authentication.md`, and the
   ordinary feature cards exist (both modes).
-- **Read the committed style.** `docs/DESIGN.md` should carry a **Style choice**
+- **GENERATE only.** Read the committed style. `docs/DESIGN.md` should carry a **Style choice**
   (PRIMARY × SECONDARY) from `/plan-design`: design the frames to that style,
   consult its recorded **real-world references** (open them: the frames should
   belong to the same world), and honor any tokens `/plan-design` has expanded. If
@@ -251,9 +249,9 @@ Write `docs/wireframes/README.md` from `../../templates/wireframes-README.md`:
 ### Step 5: Update STATUS and route
 - Check **Plan → Wireframes created** in `docs/STATUS.md`, and mark the
   Wireframe step per feature in the feature table.
-- Set `## Next action`: with all three plan artifacts done, the next action is
-  **Alex reviews & approves** the guide + wireframes: the dev stage is blocked
-  until the approval gates are checked.
+- Set `## Next action` to Alex's review of any outstanding spec, guide
+  and wireframe approvals. Confirm that the recorded design is covered by
+  wireframe review. An inventory alone cannot approve a gate.
 - Add a log line.
 
 ## Rules

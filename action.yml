@@ -1,0 +1,7 @@
+name: DevByAlex repository files
+description: Compare committed file changes against the shared repository policy.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/knowledge/workflow/repository.mjs"

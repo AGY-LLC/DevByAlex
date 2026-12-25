@@ -18,6 +18,10 @@ description: >-
 
 # Launch readiness
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Read the current release scope including blocked and parked issues. A failed lookup cannot count as an empty queue.
+
+
 ## Goal
 
 A go/no-go verdict and a fix queue for the codebase as a launch candidate:
@@ -32,8 +36,7 @@ covers the deployed environment.
   launch-relevant files (legal copy, auth and session, data access, payments
   and PII, logging, rate limiting, error handling, workers, launch flags). The
   map also names app-specific concerns worth their own section.
-- **Every section below was audited** by its own `general-purpose` subagent, all
-  launched in one message, each given the target (whole repo, or the subset or
+- **Every section below was audited** by its own `general-purpose` subagent, coordinated within available concurrency, each given the target (whole repo, or the subset or
   diff the user named), the map, the Goal's scope line and, verbatim, the Out of
   scope, Materiality bar, Documented decisions and Severity bullets, the finding
   fields and its own section's coverage list. Each one audits only its section

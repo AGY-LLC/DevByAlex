@@ -1,6 +1,6 @@
 ---
 name: dev-auth
-description: "The most important DevByAlex dev stage. Builds authentication as the first feature after scaffold, then exhaustively validates the identity and access foundation every later feature must preserve. Implements the app-specific password or passwordless methods, distinct Create account and Sign in, signup-only age affirmation, optional account management, simple or complex role/permission/tenant authorization, safe errors and recovery, session/access control, and in-context fresh-auth step-up. Also audits and hardens existing auth in validate-existing mode. Use after scaffold, when asked to build/add/set up authentication or login, validate existing auth, or when dev-goal reaches unvalidated auth."
+description: "Build or validate the approved identity and access features after scaffold. Test the project's enabled methods, account lifecycle, sessions, roles, permissions and tenant boundaries. For an approved no-account product check only remaining access boundaries. Use validate mode for existing authentication."
 argument-hint: "[optional: auth provider/constraints, or 'validate' to audit+harden existing auth]"
 license: MIT
 metadata:
@@ -8,15 +8,16 @@ metadata:
   version: "0.2.0"
 ---
 
-# dev-auth: Build authentication first (security & privacy first)
+# Validate the approved identity and access model
 
 ## Goal
 
-A correct, secure identity and access foundation that every later feature can
-rely on, proven by an auth regression suite future work reruns. Authentication
-is the most important feature in the app, so it is built right after scaffold
-and gets deeper coverage than any other. Security and privacy win over speed
-and convenience in every tradeoff here.
+Read [project delivery](../../knowledge/workflow/delivery.md). Implement only
+the approved account posture. For an explicit no-account decision, verify
+any operator and service boundaries, record applicable regression checks
+and mark user login inapplicable. Return the evidence to the coordinator
+and stop there. The account-specific requirements below apply only where
+the approved card calls for them.
 
 Before starting: approval gates met and **Dev → Scaffold** done (else run
 `/dev-scaffold`). Read `../../knowledge/practices/auth.yaml` (its build face),
@@ -64,9 +65,8 @@ messages and step-up. If it is missing or leaves one open, stop and route to
   management, each role journey and step-up, in `e2e/acceptance/` (web) and
   `.maestro/acceptance/` (native), parameterized to run against staging later.
 - The implementation matches the spec and any wireframed auth screens.
-- **Dev → Authentication** is checked with a log line (branch, commit, one-line
-  decision summary), `## Next action` is `/dev-goal` or the first feature, and
-  the work is pushed green to the working branch (no PR, no auth branch).
+- Return the authentication result and [handoff](../../knowledge/workflow/delivery.md#handoff)
+  to the coordinator. Identify the next approved feature and any remaining gaps.
 
 A failure anywhere loops back: capture it as a test, fix, re-run.
 

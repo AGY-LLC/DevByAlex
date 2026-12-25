@@ -43,7 +43,8 @@ both.
   and the capture share one session. Green is required before the feature
   row flips to done; the run is recorded in the STATUS features table's
   `E2E` column.
-- **Auth is the canonical and intentionally broader case.** `/dev-auth` proves
+- **Access checks follow the approved posture.** For no accounts, verify
+  remaining boundaries and omit login journeys. Where applicable, `/dev-auth` proves
   the app's actual separate Create account and Sign in flows, every enabled
   method on its supported surfaces, logout/recovery, any specified account
   management and role journeys, and fresh-auth step-up critical paths before

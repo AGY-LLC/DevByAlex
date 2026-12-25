@@ -1,7 +1,7 @@
 ---
 name: dev-tweak
-description: "Light lane of the DevByAlex dev stage: drains docs/TWEAKS.md of small cosmetic changes (copy, tokens, spacing, color, asset swaps, ordering or visibility of existing elements). Use for 'make this label say X', 'tighten this spacing', 'swap this icon'; not for wrong behavior (bug) or new scope (feature). Each entry must pass a hard qualification test (no logic, data, API, auth, dependency or test changes) or is rerouted. Gate: typecheck, lint, suite green, prose and design-critic passes. ADRs govern. Called by dev-goal after bugs; also runnable by hand."
-argument-hint: "[path to the app repo: defaults to cwd] [optional: a single tweak described inline, else drains docs/TWEAKS.md]"
+description: "Apply a selected cosmetic change after qualifying scope and checking visual evidence. Route defects, behavior changes and new features separately."
+argument-hint: "[path to the app repo: defaults to cwd] [single tweak or explicitly requested batch]"
 license: MIT
 metadata:
   author: alex-yoza
@@ -10,18 +10,15 @@ metadata:
 
 # dev-tweak: The light lane for low-risk cosmetic changes
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Apply queue references to the same Linear issue. Record local verification without closing the story before delivery.
+
+
 ## Goal
 
-`docs/TWEAKS.md` has no open entries: each small cosmetic change shipped
-through a light but real gate, or was rerouted to the lane it belongs in.
-Changing a button label should not cost what building a feature costs, and
-the qualification test is what keeps the light lane from becoming a back door
-around the feature loop.
-
-`dev-goal` calls this after the bug log is clear; it also runs by hand for a
-one-off ("change this copy", "swap that icon"), which is logged as a
-`TWK-xxx` entry first. Work on the branch you're on or the one `dev-goal`
-passed, never a per-tweak branch.
+Apply one eligible cosmetic change, or an explicitly requested batch.
+Follow [project delivery](../../knowledge/workflow/delivery.md) for the
+authoritative tracker or local TWEAKS queue, ownership and PR base.
 
 ## The qualification test (every entry, every time)
 
@@ -44,8 +41,8 @@ blockers. The TWEAKS entry notes where it went.
 
 ## Done when
 
-- Every open entry is applied, reclassified or blocked; applied ones moved to
-  `## Done` with what changed, branch, commit and date.
+- Every selected entry is verified, reclassified or left open with a blocker.
+  Record verified results in the tracker or local `## Done` section.
 - Each change is the smallest diff that fits the surrounding code and the
   `docs/DESIGN.md` token system: a styling tweak changes or reuses a token,
   never hardcodes a one-off value.
@@ -60,9 +57,8 @@ blockers. The TWEAKS entry notes where it went.
   went through `fix-errors` and were re-captured until it passed.
 - A changed screen structure or state set is updated in the screen inventory
   in `docs/wireframes/README.md`.
-- STATUS has a log line naming the TWK IDs cleared, with the pulse
-  (screenshots and staging URL) when UI changed, and the batch is committed and
-  pushed once green.
+- Return the IDs and [handoff](../../knowledge/workflow/delivery.md#handoff)
+  with the visual evidence link or pending state to the coordinator.
 
 ## Decisions (and why)
 

@@ -3,8 +3,6 @@ _meta:
   type: doc
   title: "Best practice, UI/UX"
   summary: Build and review UI with intent, choose useful contextual patterns, pin the design-system dimensions, and hold the WCAG 2.2 AA accessibility floor. Outputs a docs/DESIGN.md like nisatsu's.
-  sensitivity: internal
-  read_scope: brain.read
   tags: [practice, engineering, uiux, design, accessibility, feature, review]
   updated: 2026-10-25
 

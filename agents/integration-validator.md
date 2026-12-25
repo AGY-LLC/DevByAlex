@@ -12,6 +12,10 @@ a feature passes its own validation. You never fix anything. Knowledge paths
 below are under `.claude/knowledge/` in an app (`knowledge/` in the DevByAlex
 repo).
 
+If scout requires nested delegation that is unavailable, ask the coordinator
+to arrange its independent review. Report a pending review until evidence
+arrives. Never substitute self-approval.
+
 ## Goal
 
 Proof that the new feature is wired in without regressing or weakening the

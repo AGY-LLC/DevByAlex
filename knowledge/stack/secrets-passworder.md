@@ -3,8 +3,8 @@
 **passworder** is a user-scoped MCP server that manages app secrets by NAME
 only. Agents never see values: values move server-side between 1Password (the
 source of truth) and the places apps run: Vercel env vars, Fly secrets,
-GitHub Actions secrets, and git-ignored local env files. Repo:
-`~/dev/Startups/AlexOS/passworder`.
+GitHub Actions secrets, and ignored local environment files. Resolve
+Passworder through the project's configured connection.
 
 **Availability check**: the tools are named `status`, `list_secrets`,
 `generate_secret`, `request_secret`, `sync_secrets`, `verify_secrets`,

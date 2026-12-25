@@ -1,7 +1,7 @@
 ---
 name: launch-verify
-description: "Runs the acceptance suite against live staging and drives failures to green. Use when the user says 'run the acceptance tests', 'run the acceptance suite against staging', 'is the acceptance suite green' or 'verify staging', once launch-acceptance has written the suites and staging is deployed. Runs Playwright (web) and Maestro (mobile), triages failures into an IDed ACC-xxx queue for fix-errors, re-runs until green or blocked, then checks the STATUS row launch-submit gates on. Refuses production-looking URLs."
-argument-hint: "[optional: staging URL, or a surface to focus on: web | mobile | both (default both)]"
+description: "Run the approved acceptance suite against the actual staging deployment. Check CI, deployment, surfaces, manual steps and open work on the candidate revision. A filtered run reports partial results. Refuse production targets."
+argument-hint: "[staging URL or optional surface filter, defaults to approved scope]"
 license: MIT
 metadata:
   author: alex-yoza
@@ -10,28 +10,27 @@ metadata:
 
 # launch-verify: Run the acceptance suite against staging and drive it green
 
+On Linear projects follow [the Linear workflow](../../knowledge/workflow/linear.md).
+Read the current release scope including blocked and parked issues. A failed lookup cannot count as an empty queue.
+
+
 ## Goal
 
-The acceptance suites `launch-acceptance` wrote have actually run green
-against live staging, which is the single fact `launch-submit` gates on: the
-**Acceptance suite passed against staging** row in STATUS. A written suite
-proves nothing until it runs.
+Verify the approved release scope on the actual staging deployment.
+Read [staging evidence](evidence.md). A focused run can prove one surface
+without closing the release gate.
 
-Before starting: the suites exist (Playwright under the e2e dir, Maestro under
-`.maestro/acceptance/`, `test:acceptance:web` / `test:acceptance:mobile` in
-package.json; else route to `/launch-acceptance`), staging is deployed and its
-target resolves from env (`STAGING_URL` / `BASE_URL` / `STAGING_API_URL` per
-`docs/ACCEPTANCE_TESTS.md` Preconditions), and seed test accounts are set as
-env vars.
+Before starting, read the approved scenarios and manual steps, verify the
+staging commit, CI and deployment, and resolve the staging URLs and test
+account placeholders from the project environment. Require only runners for
+supported surfaces. Missing required tooling leaves the gate open.
 
 ## Done when
 
-- Each in-scope surface (default web and mobile, or the one passed) ran
-  against staging: Playwright for web, Maestro on a simulator or emulator with
-  the staging release build for mobile (Android release builds are
-  R8-minified, so stripped code only fails there; fix it with keep rules, per
-  `../../knowledge/stack/react-native.md`). A surface with no runner is marked
-  `[skipped]` with the reason.
+- Run Playwright for required web surfaces and Maestro for each required
+  native platform on the staging release build. Check release-only behavior.
+  Record unavailable runners as pending. Obtain evidence for each manual
+  step. Never drop a required surface because it could not run.
 - Run artifacts (reporter output, results, traces, screenshots) are uploaded to
   CI or shared verification storage for the exact revision. Local capture files
   go under `verification-artifacts/acceptance/<revision>/` by surface.
@@ -44,10 +43,12 @@ env vars.
   - a missing scenario goes back to `/launch-acceptance`.
 - `fix-errors` drove the queue to zero and the affected suites re-ran green
   against staging, or the remaining items are explicit STATUS blockers.
-- STATUS has the row checked only when every in-scope surface is green (with
-  any skipped surface noted); otherwise the row stays unchecked, open `ACC-xxx`
-  items are blockers and `## Next action` is `/fix-errors`. A log line records
-  the surfaces run, pass and fail counts, and skips.
+- Run `check-evidence.mjs` per [staging evidence](evidence.md). Only check
+  **Acceptance suite passed against staging** after all required surfaces
+  and manual steps pass on the tested revision, the shared evidence is
+  verified and the release scope is clear. Invalidate stale evidence.
+  A filtered run records only its own result. Report remaining failures,
+  skipped work, blockers, the run link and next action.
 - The report names the launch companions still pending: `launch-visual-qa`,
   `launch-compliance`, `staging-smoke-test` and `launch-readiness`, before
   `launch-store-assets` and `launch-submit`.

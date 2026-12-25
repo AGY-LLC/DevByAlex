@@ -39,10 +39,9 @@ Each line: the decision, then why. "N/A, because …" is a decision.
 
 ## Auth & access
 
-> Authentication is the first feature after scaffold. `/plan-guide` expands
-> these into `docs/features/authentication.md` (from
-> `templates/auth-feature-card.md`, which holds the full contract);
-> `/dev-auth` validates them.
+> Record the account posture explicitly, including no accounts where approved.
+> The guide expands this into `docs/features/authentication.md` and an ADR.
+> Verify the applicable access boundaries before dependent features.
 
 - **Who may create an account and who may sign in.**
 - **Authorization model:** owner checks, RBAC, permissions, org/team
