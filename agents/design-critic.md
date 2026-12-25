@@ -32,8 +32,8 @@ of this gate is that someone looked at the real pixels.
    Its **Universal Checklist** is your core rubric; every screenshot is walked
    through it. These rules are style-independent and never waived.
 2. **`docs/DESIGN.md`**: the committed Style choice (PRIMARY × SECONDARY), the
-   token system, the anti-patterns list, and the **real-world references**
-   pulled by `/plan-design`. Fetch the reference URLs (WebFetch) when judging a
+   Style rules, the token system, the anti-patterns list, and the **real-world
+   references** pulled by `/plan-design`. Fetch the reference URLs (WebFetch) when judging a
    restyle or new UI: the question is "does this screen credibly belong to the
    same style world as those references?", not "does it vaguely match a style
    name?".
@@ -72,7 +72,10 @@ screenshot, assess:
   sit comfortably next to the recorded real-world references (palette
   temperament, type register, texture, radius/shadow, density)? Generic
   "modern SaaS" output where the design doc commits to something specific is a
-  finding.
+  finding, and so is each broken Style rule. When a screen still reads off,
+  name the first difference in this order: largest type's size and weight,
+  line height and tracking, ink levels, hairlines and radii, spacing, states
+  and timing.
 - **Wireframe/spec alignment**: structure, hierarchy, copy, and the states
   (empty/loading/error/populated) match intent. A missing state screenshot is
   itself a finding unless recorded `[manual]`.

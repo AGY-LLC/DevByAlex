@@ -97,9 +97,11 @@ of the confirmed style: this step is mandatory, not optional polish:
   PRIMARY direction (same product category/density), so structure is
   represented, not just decoration.
 - For each reference record: **name, URL, and one line on what specifically to
-  borrow**: palette treatment, type pairing, texture/motif, spacing rhythm,
-  radius/shadow feel, motion. Note an anti-reference too if the search surfaced
-  a version of the style done badly.
+  borrow**, as measured values, not adjectives: read the live page's CSS or
+  computed styles (fonts, type sizes, weights and tracking, ink and fill
+  colors, borders, radii, transition timings), or read them off a screenshot
+  and mark those `≈`. Note an anti-reference too if the search surfaced a
+  version of the style done badly.
 - **User-supplied images join the set.** Reference images in
   `docs/design/references/` are recorded alongside the pulled ones, marked
   `(user-supplied)`, each with its what-to-borrow line (seeded from the user's
@@ -172,7 +174,7 @@ adjectives: the reason is mandatory, like every DevByAlex decision.>
 **Alternatives considered:** <the two runners-up, one line each, and why not.>
 
 **Real-world references (pulled by web search: mandatory):**
-- <Name>, <URL>, <what to borrow: palette / type / texture / spacing / motion>
+- <Name>, <URL>, <what to borrow, measured: fonts, sizes, ink, radii, timings>
 - <Name>, <URL>, <…>
 - <Name>, <URL>, <…>
 - <Name>, `docs/design/references/<file>` `(user-supplied)`, <what to borrow, from the user's own note>
@@ -193,6 +195,14 @@ adjectives: the reason is mandatory, like every DevByAlex decision.>
 - Empty / loading / error: state policy
 <!-- Each value is a Token | Value | Intent row per knowledge/stack/uiux.md; mark
      any value inferred from existing code PROPOSED: needs review. -->
+
+**Style rules (3 to 6, one line each, each with a measured value):**
+- <e.g. Ink #1c1917 / #57534e on #faf7f2; borders are ink tints, never grey>
+- <e.g. Headings 600 at 40/44, tracking -0.02em; body 16/26 at 400>
+- <e.g. Text column ≈ 40% of the width, set left; hover is color only, 150ms>
+<!-- Keep a rule only if a capable model told "make it look like the
+     references" would get it wrong. Layout as shares and relations, never
+     coordinates. Method adapted from ibelick/skills extract-taste (MIT). -->
 
 **Usability is independent of aesthetic.** The WCAG 2.2 AA floor and the
 forms/interaction rules hold regardless of style: this pick never lowers
