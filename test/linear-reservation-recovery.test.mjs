@@ -15,8 +15,9 @@ function fixture(operation = 'renew') {
   const row = { ...route, session, run: claim.token, rev: revision, epoch, executor: claim.executor,
     expiresAt, state: 'held', principal: 'worker', readyVersion: 'v1', version: 'v3' };
   const issue = { ...route, id: issueId, complete: true, state: 'In Review', version: 'v5',
-    executorLabel: claim.executor, claim: { ...claim, epoch }, hold: false, prHold: false, blocked: false,
-    pendingDecision: false, labels: [], duplicate: false, defect: true, reproduced: true, newScope: false,
+    assignee: null, delegate: null, executorLabel: claim.executor, claim: { ...claim, epoch },
+    hold: false, prHold: false, blocked: false,
+    pendingDecision: false, labels: ['alarm-1', 'Executor › Codex'], duplicate: false, defect: true, reproduced: true, newScope: false,
     independentlyTestable: true, verifiedScope: true, openPR: true, pr: 13 };
   const auth = { grantRevision: randomUUID(), principal: row.principal, operation, issueId, token: run.token, session, epoch, revision,
     version: run.version, handoffSaved: true, ownerVerified: true, ownerReleased: true,
@@ -41,6 +42,8 @@ function fixture(operation = 'renew') {
       assert.deepEqual(Object.keys(patch).sort(), ['claim', 'executorLabel']);
       state.writes++;
       state.issue = { ...expected, ...patch, recoveryId, recoveryGrant, version: 'v6' };
+      if (patch.executorLabel === null)
+        state.issue.labels = expected.labels.filter(label => label !== 'Executor › Codex');
       return true;
     }
   };
@@ -86,7 +89,7 @@ test('reject changed owner, routing, session, epoch, decision, missing proof and
     f => { f.state.issue.claim.epoch = randomUUID(); }, f => { f.state.issue.version = 'v8'; },
     f => { f.state.issue.claim.expiresAt = new Date().toISOString(); },
     f => { f.state.issue.hold = true; }, f => { f.state.issue.blocked = true; },
-    f => { f.state.issue.labels = ['Alex decision']; }, f => { delete f.state.issue.labels; },
+    f => { f.state.issue.labels.push('Alex decision'); }, f => { delete f.state.issue.labels; },
     f => { f.state.issue.prHold = true; }, f => { f.state.issue.pendingDecision = true; },
     f => { delete f.state.issue.pendingDecision; }, f => { delete f.state.issue.independentlyTestable; },
     f => { f.state.issue.reproduced = false; }, f => { f.state.issue.complete = false; },
@@ -105,7 +108,8 @@ test('handoff preserves stages, holds, decisions and PRs, including manual relea
   for (const state of ['In Review', 'Waiting on Alex', 'Blocked', 'Deferred']) {
     for (const manual of [false, true]) {
       const f = fixture('release');
-      Object.assign(f.state.issue, { state, hold: true, blocked: true, prHold: true, pendingDecision: true, labels: ['Alex decision'] });
+      Object.assign(f.state.issue, { state, hold: true, blocked: true, prHold: true, pendingDecision: true,
+        labels: ['alarm-1', 'Executor › Codex', 'Alex decision', 'Bug'] });
       if (manual) Object.assign(f.auth, { ownerVerified: false, ownerReleased: false, principal: 'operator',
         revoked: true, alexReleasedRun: f.input.run.token });
       const before = structuredClone(f.state.issue);
@@ -114,6 +118,7 @@ test('handoff preserves stages, holds, decisions and PRs, including manual relea
       assert.equal(r.canStart, false);
       assert.equal(f.state.row.state, 'released');
       assert.deepEqual(f.state.issue, { ...before, version: 'v6', claim: null, executorLabel: null,
+        labels: ['alarm-1', 'Alex decision', 'Bug'],
         recoveryId: f.state.issue.recoveryId, recoveryGrant: f.auth.grantRevision });
       assert.equal((await f.run()).ok, false);
     }
@@ -124,6 +129,34 @@ test('handoff preserves stages, holds, decisions and PRs, including manual relea
     Object.assign(f.auth, bad);
     assert.equal((await f.run()).ok, false);
     assert.equal(f.state.writes, 0);
+  }
+});
+
+test('missing, ambiguous and conflicting ownership stop renewal and release before a write', async () => {
+  for (const operation of ['release', 'renew']) {
+    for (const patch of [{ assignee: 'another' }, { delegate: 'other' }, { executorLabel: null },
+      { labels: [] }, { labels: ['Executor › Other'] },
+      { labels: ['Executor › Codex', 'Executor › Another'] }]) {
+      const f = fixture(operation);
+      Object.assign(f.state.issue, patch);
+      assert.equal((await f.run()).ok, false);
+      assert.equal(f.state.writes, 0);
+      assert.equal(f.state.row.state, 'held');
+    }
+  }
+});
+
+test('a stale Executor label or a lost alarm prevents a release receipt', async () => {
+  for (const labels of [['alarm-1', 'Executor › Codex'], [], ['alarm-1', 'Executor › Another']]) {
+    const f = fixture('release');
+    const save = f.host.writeIfCurrent;
+    f.host.writeIfCurrent = async (...args) => {
+      assert.equal(await save(...args), true);
+      f.state.issue.labels = labels;
+    };
+    assert.equal((await f.run()).ok, false);
+    assert.equal(f.state.writes, 1);
+    assert.equal(f.state.row.state, 'sealed');
   }
 });
 

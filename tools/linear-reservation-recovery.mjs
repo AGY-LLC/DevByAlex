@@ -5,6 +5,8 @@
 // Every authorization edit (including revocation) rotates grantRevision.
 // writeIfCurrent(snapshot, patch, seal, grantRevision) must atomically check
 // the snapshot, live grant revision and seal, and save both receipt IDs.
+// On release, executorLabel: null also removes the exact matching group
+// label from the tracker. Preserve every other label and decision.
 // Never adapt an unconditional tracker update or rely on a separate pre-read.
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
@@ -95,8 +97,11 @@ export async function recoverReservation(input, { store, read, authorize, writeI
         return deny('reconcile');
     } catch { /* Inspect the receipt even after a lost response. */ }
     const after = structuredClone(await read(issueId));
+    const labels = release
+      ? snapshot.labels.filter(label => label !== 'Executor › ' + prior.executor)
+      : snapshot.labels;
     if (!text(after.version) || after.version === run.version ||
-        !same(after, { ...snapshot, ...patch, version: after.version, recoveryId: sealed.rev,
+        !same(after, { ...snapshot, ...patch, labels, version: after.version, recoveryId: sealed.rev,
           recoveryGrant: grant.grantRevision }) || !await current() || !fresh(clock())) return deny('reconcile');
     const result = { ...prior, state: release ? 'released' : 'held', epoch: nextEpoch,
       rev: randomUUID(), version: after.version, expiresAt: release ? prior.expiresAt : expiresAt };

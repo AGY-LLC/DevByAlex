@@ -188,7 +188,8 @@ function owns(i, run) {
 // Evaluate under the issue lock. A sleeping worker keeps its reservation.
 // The host authenticates the actor and conditionally replaces the exact run.
 function recover(i, run, runtime) {
-  if (!sameClaim(i, run) || runtime?.issueId !== i.id || runtime.exclusive !== true ||
+  if (!sameClaim(i, run) || !ownershipMatches(i, run.executor) ||
+      runtime?.issueId !== i.id || runtime.exclusive !== true ||
       runtime.remoteReconciled !== true || runtime.localPreserved !== true ||
       ![i.hold, i.prHold, i.blocked, i.pendingDecision].every(flag => typeof flag === 'boolean')) return false;
   const active = ['Claimed', 'In Progress', 'Needs Review', 'In Review',
@@ -327,7 +328,7 @@ recover     Check the exact stored run including session, current version and pr
             Trusted runtime: {operation, issueId, exclusive, remoteReconciled, localPreserved}.
             renew: same session, ownerVerified, revoked=false. release: handoffSaved and
             verified ownerReleased or Alex's alexReleasedRun matching a revoked run token.
-            Release only the claim. Preserve stage, holds, PR and pending decisions.
+            Remove only that claim and Executor label. Preserve stage, holds, PR and pending decisions.
             Conditional update and readback required. Never requeue on expiry.
 publish     Check run, exact tested head and ownership before publishing
 checkpoint  Build Linear links and progress from remote {repository, slug, branch,
