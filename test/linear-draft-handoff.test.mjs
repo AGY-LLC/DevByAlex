@@ -20,7 +20,7 @@ function fixture(t) {
   const path = join(dir, 'dispatcher');
   const host = dispatcher(path, initialize(path, { workspace, routes: [route] }));
   const issue = { workspace, team, id: issueId, repository: '123', version: 'open-1', state: 'Open',
-    claim: null, executorLabel: null, assignee: null, openPR: true, labels: ['alarm-1'],
+    claim: null, executorLabel: null, assignee: null, delegate: null, openPR: true, labels: ['alarm-1'],
     newScope: false, duplicate: false, verifiedScope: true, independentlyTestable: true,
     defect: true, reproduced: true, pendingDecision: false, blocked: false, hold: false, prHold: false };
   const remote = { repository: '123', slug: route.slug, head, liveHead: head, branch: 'fix/sync',
@@ -83,7 +83,7 @@ test('an exact revoked run can be released by Alex, never on expiry', async t =>
 test('reject ambiguous releases, owners, incomplete checks, holds and mismatched draft evidence', async t => {
   const f = fixture(t);
   for (const [record, patches] of [
-    [f.issue, [{ claim: { expired: true } }, { assignee: 'someone' }, { executorLabel: 'Codex' },
+    [f.issue, [{ claim: { expired: true } }, { assignee: 'someone' }, { delegate: 'other' }, { delegate: undefined }, { executorLabel: 'Codex' },
       { state: 'Blocked' }, { state: 'Waiting on Alex' }, { state: 'Ready' }, { blocked: true },
       { hold: true }, { prHold: true }, { pendingDecision: undefined }, { pendingDecision: true },
       { labels: ['Alex decision'] }, { labels: ['Executor › Codex'] }, { labels: undefined },

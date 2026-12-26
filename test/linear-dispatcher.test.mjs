@@ -17,9 +17,12 @@ const input = { workspace, routes: [route, { ...route, team: shared }] };
 const scope = { workspace, ...route, teams: [team], checkout: '123', complete: true };
 const run = { executor: 'Worker A', token: 'unique-run-id', version: 'one', expiresAt: '2099-01-01T00:00:00Z' };
 const ready = { id: issue, workspace, team, repository: '123', state: 'Ready', version: 'one',
-  claim: null, openPR: false, hold: false, prHold: false, blocked: false, verifiedScope: true,
+  claim: null, assignee: null, delegate: null, executorLabel: null, openPR: false, hold: false, prHold: false, blocked: false, verifiedScope: true,
   migrated: false, createdAt: '2026-01-01T00:00:00Z', labels: [], pendingDecision: false,
   duplicate: false, independentlyTestable: true, newScope: false, defect: true, reproduced: true };
+
+const savedClaim = (issue, patch) => ({ ...issue, ...patch, version: 'two',
+  labels: [...issue.labels, 'Executor › ' + patch.executorLabel] });
 
 function fixture(t) {
   const temp = realpathSync(mkdtempSync(join(tmpdir(), 'dispatcher-')));
@@ -53,6 +56,8 @@ test('the same issue cannot be claimed by another process, even under another te
     writeIfReady: async (expected, patch) => {
       assert.equal(expected.version, current.version);
       assert.equal(expected.id, issue);
+      assert.deepEqual(expected, ready);
+      assert.equal(patch.executorLabel, run.executor);
       writes++;
       const second = child(`
         try {
@@ -68,7 +73,7 @@ test('the same issue cannot be claimed by another process, even under another te
         run: { ...run, executor: 'Worker B', token: 'other' }, runtime: { ...runtime, team: shared } });
       assert.equal(second.status, 0, second.stderr);
       assert.equal(second.stdout, 'independent');
-      current = { ...current, ...patch, version: 'two' };
+      current = savedClaim(current, patch);
     },
   };
   assert.deepEqual(await host.claim(scope, issue, { ...run, extra: 'private' }, io, runtime), { ...run, version: 'two' });
@@ -86,7 +91,7 @@ test('dispatcher preserves a verified session without copying unrelated run fiel
   let current = ready;
   const result = await host.claim(scope, issue, { ...run, session, extra: 'private' }, {
     read: () => current,
-    writeIfReady: (_, patch) => { current = { ...current, ...patch, version: 'two' }; }
+    writeIfReady: (_, patch) => { current = savedClaim(current, patch); }
   }, runtime);
   assert.deepEqual(result, { ...run, session, version: 'two' });
   assert.equal(current.claim.session, session);
@@ -104,16 +109,20 @@ test('an interrupted process leaves a barrier, even on fresh dispatcher startup'
 
 test('uncertain writes require exact readback, never a blind retry', async t => {
   const { host, runtime } = fixture(t);
-  for (const mode of ['lost-response', 'unknown', 'stale', 'held', 'labeled', 'ownership-changed']) {
+  for (const mode of ['lost-response', 'unknown', 'stale', 'held', 'labeled', 'ownership-changed', 'missing-owner', 'second-owner', 'delegated', 'assigned']) {
     const id = randomUUID();
     let current = { ...ready, id }, writes = 0;
     const io = {
       read: async () => current,
       writeIfReady: async (_, patch) => {
         writes++;
-        if (mode !== 'unknown') current = { ...current, ...patch, version: 'two' };
+        if (mode !== 'unknown') current = savedClaim(current, patch);
         if (mode === 'stale') current.version = 'one';
         if (mode === 'held') current.hold = true;
+        if (mode === 'missing-owner') current.labels = [];
+        if (mode === 'second-owner') current.labels.push('Executor › another');
+        if (mode === 'delegated') current.delegate = 'another';
+        if (mode === 'assigned') current.assignee = 'another';
         if (mode === 'labeled') current.labels = ['Alex decision'];
         if (mode === 'ownership-changed') current.claim.token = 'another';
         throw Error('response lost');
@@ -158,7 +167,8 @@ test('a human hold or version change at commit defeats a claim, even after a cle
     read: () => ready, write: () => { writes++; },
   }, runtime), false);
   for (const change of [{ state: 'Waiting on Alex' }, { hold: true }, { version: 'other' },
-    { claim: run }, { labels: ['Alex decision'] }, { pendingDecision: true }, { prHold: true }, { openPR: true }]) {
+    { claim: run }, { labels: ['Executor › Worker B'] }, { executorLabel: 'Worker A' },
+    { assignee: 'human' }, { delegate: 'app' }, { labels: ['Alex decision'] }, { pendingDecision: true }, { prHold: true }, { openPR: true }]) {
     let current = ready, attempts = 0;
     const result = await host.claim(scope, issue, run, {
       read: () => current,
@@ -167,7 +177,7 @@ test('a human hold or version change at commit defeats a claim, even after a cle
         current = { ...ready, ...change };
         if (Object.entries(expected).some(([k, v]) => !isDeepStrictEqual(current[k], v))) return false;
         writes++;
-        current = { ...current, ...patch, version: 'two' };
+        current = savedClaim(current, patch);
         return true;
       },
     }, runtime);
