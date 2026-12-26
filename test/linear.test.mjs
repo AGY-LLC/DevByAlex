@@ -6,8 +6,10 @@ const scope = { workspace: 'work', teams: ['A', 'B'], repository: '7', checkout:
 const head = 'b'.repeat(40), main = 'a'.repeat(40), changeHead = 'c'.repeat(40);
 const old = '2025-01-01T00:00:00Z', recent = '2026-02-01T00:00:00Z';
 const ready = { id: 'A-1', workspace: 'work', team: 'A', repository: '7', state: 'Ready',
-  claim: null, openPR: false, hold: false, prHold: false, blocked: false, verifiedScope: true,
+  claim: null, assignee: null, delegate: null, executorLabel: null, openPR: false, hold: false, prHold: false, blocked: false, verifiedScope: true,
   version: '1', migrated: false, createdAt: recent, labels: [], pendingDecision: false };
+const assigned = (issue, patch) => ({ ...issue, ...patch, version: '2',
+  labels: [...issue.labels, 'Executor › ' + patch.executorLabel] });
 const queue = (...issues) => check({ action: 'queue', scope, issues });
 const review = { head: changeHead, passed: true, independent: true, contributors: ['owner'], reviewer: 'peer' };
 const staged = { ...ready, changeHead, state: 'Awaiting Promotion', stagingHead: head, stagingVerified: true, review };
@@ -42,7 +44,7 @@ test('two sessions sharing the same lock acquire one story once', async () => {
       return chain = chain.then(operation);
     },
     read: async () => current,
-    write: async (_, patch) => { writes++; current = { ...current, ...patch, version: '2' }; }
+    write: async (_, patch) => { writes++; current = assigned(current, patch); }
   };
   const take = token => claim(scope, ready.id,
     { executor: token, token, expiresAt: '2099-01-01T00:00:00Z' }, runner);
@@ -88,7 +90,7 @@ test('an expired waiter cannot claim and revoked scope cannot start work', async
   const runner = {
     exclusive: (_, operation) => operation(),
     read: async () => { now += 1000; return current; },
-    write: async (_, patch) => { writes++; current = { ...current, ...patch, version: '2', verifiedScope: false }; }
+    write: async (_, patch) => { writes++; current = { ...assigned(current, patch), verifiedScope: false }; }
   };
   const take = expiry => claim(scope, ready.id,
     { executor: 'worker', token: 'one', expiresAt: new Date(expiry).toISOString() }, runner);
@@ -102,7 +104,8 @@ const repo = { ...scope, teams: ['A'], base: 'staging', slug: 'owner/project' };
 const run = { token: 'run', executor: 'agent', version: '1', expiresAt: '2099-01-01T00:00:00Z', head: changeHead, testsPassed: true };
 const remote = { repository: '7', slug: repo.slug, branch: 'codex/fix', head: changeHead, liveHead: changeHead,
   executor: 'agent', checks: 'tests passed', next: 'Review the PR', pr: 4 };
-const task = { ...ready, claim: run, changeHead, pendingDecision: false, review, state: 'In Progress' };
+const task = { ...ready, claim: run, changeHead, pendingDecision: false, review, state: 'In Progress',
+  executorLabel: run.executor, labels: ['Executor › ' + run.executor] };
 const gate = (action, issue = task, extra = {}) => check({ action, scope: repo, issues: [issue], run, remote, ...extra });
 
 const local = '00000000-0000-4000-8000-000000000001';
@@ -148,7 +151,7 @@ test('a reservation requires a known decision state before writing, on readback 
 
   let current = ready;
   assert.equal(await take(() => current, (_, patch) => {
-    current = { ...legacy, ...patch, version: '2' };
+    current = assigned(legacy, patch);
   }), false);
   const saved = { ...owner, version: '2' };
   assert.equal(gate('start', current, { run: saved }), false);
@@ -167,7 +170,7 @@ test('session stays bound through claim, publication and checkpoint readback', a
   const owner = { ...run, session };
   let current = ready;
   const io = { exclusive: (_, fn) => fn(), read: () => current,
-    write: (_, patch) => { current = { ...current, ...patch, version: '2' }; } };
+    write: (_, patch) => { current = assigned(current, patch); } };
   await assert.rejects(claim(repo, ready.id, { ...owner, session: session + ':extra' }, io));
   assert.equal(current, ready);
   assert.equal(await claim(repo, ready.id, owner, io), true);
@@ -186,7 +189,7 @@ test('session stays bound through claim, publication and checkpoint readback', a
   assert.throws(() => gate('checkpoint', item, { remote: { ...remote, session: other } }));
   current = ready;
   assert.equal(await claim(repo, ready.id, owner, { ...io, write: (_, patch) => {
-    current = { ...ready, ...patch, version: '2', claim: { ...patch.claim, session: other } };
+    current = { ...assigned(ready, patch), claim: { ...patch.claim, session: other } };
   } }), false);
 });
 
@@ -343,6 +346,43 @@ test('readiness excludes new or unverifiable scope and queue never substitutes a
   assert.deepEqual(gate('queue', ready, { target: 'A-1' }), ['A-1']);
 });
 
+test('only explicitly unowned work enters Ready, a targeted queue or a claim', async () => {
+  const item = { ...ready, duplicate: false, newScope: false, independentlyTestable: true, defect: false };
+  const alarm = { ...item, labels: ['alarm-1'] };
+  for (const patch of [{ assignee: 'human' }, { assignee: undefined }, { delegate: 'app' },
+    { delegate: undefined }, { executorLabel: 'agent' }, { executorLabel: undefined },
+    { labels: ['Executor › agent'] }, { labels: ['alarm-1', ' executor›Other '] },
+    { executorLabel: 'agent', labels: ['Executor › agent'] }]) {
+    const occupied = { ...alarm, ...patch };
+    assert.equal(gate('ready', { ...occupied, state: 'Open' }), false);
+    assert.deepEqual(gate('queue', occupied, { target: ready.id }), []);
+    assert.deepEqual(queue(occupied, { ...item, id: 'A-2' }), ['A-2']);
+    assert.equal(await claim(repo, ready.id, run, { exclusive: (_, op) => op(),
+      read: () => occupied, write: () => assert.fail('occupied') }), false);
+  }
+  assert.deepEqual(queue(alarm, { ...item, id: 'A-2' }), [alarm.id, 'A-2']);
+});
+
+test('claim checks the original version and labels even when a writer mutates its input', async () => {
+  for (const mode of ['ok', 'lost-alarm', 'stale', 'refused', 'moved']) {
+    const current = { ...ready, labels: ['alarm-1'] };
+    const result = await claim(scope, current.id, run, { exclusive: (_, op) => op(),
+      read: () => current,
+      write(id, patch, expected) {
+        assert.equal(id, ready.id);
+        assert.deepEqual(expected, current);
+        assert.equal(patch.executorLabel, run.executor);
+        Object.assign(current, assigned(current, patch));
+        if (mode === 'lost-alarm') current.labels.shift();
+        if (mode === 'moved') current.team = 'B';
+        if (mode === 'stale') current.version = ready.version;
+        if (mode === 'refused') return false;
+      }
+    });
+    assert.equal(result, mode === 'ok');
+  }
+});
+
 test('lease and evidence are current at start, publication and merge', () => {
   const claimed = { ...task, state: 'Claimed' };
   assert.equal(gate('start', claimed), true);
@@ -356,6 +396,13 @@ test('lease and evidence are current at start, publication and merge', () => {
   const merge = { ...task, state: 'Ready to Merge' };
   const saved = gate('checkpoint', merge);
   assert.equal(gate('merge', merge, { pr, saved }), true);
+  for (const mismatch of [{ labels: [] }, { labels: ['Executor › other'] },
+    { labels: ['Executor › agent', 'Executor › other'] }, { executorLabel: null },
+    { executorLabel: 'other' }, { delegate: 'someone' }, { assignee: 'someone' }]) {
+    assert.equal(gate('start', { ...claimed, ...mismatch }), false);
+    assert.equal(gate('publish', { ...task, ...mismatch }), false);
+    assert.equal(gate('merge', { ...merge, ...mismatch }, { pr, saved }), false);
+  }
   assert.equal(gate('merge', { ...merge, labels: ['Alex decision'] }, { pr, saved }), false);
   for (const patch of [{ verifiedScope: false }, { duplicate: true }, { newScope: true },
     { independentlyTestable: false }, { defect: true, reproduced: false }]) {

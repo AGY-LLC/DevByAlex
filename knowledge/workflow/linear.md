@@ -18,8 +18,10 @@ Keep engineering work in Linear and private details off public branches.
   Only unattended automation uses Waiting on Alex. Supply all live label names.
   Keep `Alex decision` and the pending flag until the answer is recorded.
 - Run `ready` before Ready. Use `queue` for alarms then oldest or a named target.
-  Limit work to the request. Claim exclusively via the shared lock or designated
-  dispatcher. Record `session codex` or `session claude` when available.
+  Stay in scope. Require null assignee, delegate and executorLabel before pickup.
+  Claim under the shared lock or designated dispatcher. Save the lease and
+  Executor label together. Reconcile mismatches. Record `session codex` or
+  `session claude` when available.
   Use `claim` with fresh readback, then `start`. Expiry stops actions and preserves
   ownership. Run `recover` under lock after reconciling local and remote work.
   Renew only for the original verified session. Release only on explicit handoff

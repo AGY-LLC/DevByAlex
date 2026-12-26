@@ -49,11 +49,21 @@ function eligible(i) {
     i.independentlyTestable !== false && (i.defect !== true || i.reproduced === true);
 }
 
+// Use the resolved group value and the full label list. An absent field is
+// unknown. An executor label can stop pickup, but cannot establish a lease.
+export function ownershipMatches(i, executor) {
+  if (i.assignee !== null || i.delegate !== null || i.executorLabel !== executor ||
+      !validLabels(i)) return false;
+  const owners = i.labels.filter(l => /^executor\s*›/i.test(l.trim()));
+  if (executor === null) return owners.length === 0;
+  return present(executor) && owners.length === 1 && owners[0] === 'Executor › ' + executor;
+}
+
 function queue(scope, issues) {
   const candidates = issues.filter(i => matches(scope, i) && i.state === 'Ready' && unheld(i)
     && i.claim === null && i.openPR === false && eligible(i));
   if (candidates.some(i => !validLabels(i))) throw Error('Incomplete queue metadata');
-  const ready = candidates.filter(i => !labeled(i));
+  const ready = candidates.filter(i => !labeled(i) && ownershipMatches(i, null));
   const age = i => i.migrated ? i.originalCreatedAt : i.createdAt;
   const alarm = i => i.labels.some(l => /^alarm-[123]$/.test(l));
   if (ready.some(i => typeof i.migrated !== 'boolean' || !date(age(i))))
@@ -89,7 +99,7 @@ function intake(scope, issues, report, runtime) {
 }
 
 function ready(i) {
-  return i.state === 'Open' && i.openPR === false && i.claim === null &&
+  return i.state === 'Open' && i.openPR === false && i.claim === null && ownershipMatches(i, null) &&
     i.duplicate === false &&
     i.pendingDecision === false && i.verifiedScope === true && i.independentlyTestable === true &&
     i.newScope === false && (i.defect === false || (i.defect === true && i.reproduced === true));
@@ -172,13 +182,14 @@ function sameClaim(i, run) {
 }
 
 function owns(i, run) {
-  return sameClaim(i, run) && Date.parse(i.claim.expiresAt) > Date.now();
+  return sameClaim(i, run) && ownershipMatches(i, run.executor) && Date.parse(i.claim.expiresAt) > Date.now();
 }
 
 // Evaluate under the issue lock. A sleeping worker keeps its reservation.
 // The host authenticates the actor and conditionally replaces the exact run.
 function recover(i, run, runtime) {
-  if (!sameClaim(i, run) || runtime?.issueId !== i.id || runtime.exclusive !== true ||
+  if (!sameClaim(i, run) || !ownershipMatches(i, run.executor) ||
+      runtime?.issueId !== i.id || runtime.exclusive !== true ||
       runtime.remoteReconciled !== true || runtime.localPreserved !== true ||
       ![i.hold, i.prHold, i.blocked, i.pendingDecision].every(flag => typeof flag === 'boolean')) return false;
   const active = ['Claimed', 'In Progress', 'Needs Review', 'In Review',
@@ -293,6 +304,8 @@ Use live, trusted JSON {scope, issues, ...} from the runner. No writes or creden
 scope = {workspace, teams, repository, checkout, base, complete} with matching repository IDs.
 issues[] = {id, workspace, team, repository, state, hold, prHold, blocked, version, pendingDecision, labels, ...}
 Supply all live label names. Resolve Alex decision in runtime.labels. It blocks work even if the flag is false.
+Use null assignee and delegate for agent work. Resolve executorLabel from Linear.
+Require null before pickup, then the executor name and one matching Executor › name label.
 preflight   Check scheduled runtime, live IDs, tracker, privacy and coordination
 intake      Return {create, state?, askInSession?, pendingDecision?, addLabel?}. Pass matching issues only.
             report = {workspace, team, repository, kind, duplicate, openPR, pendingDecision, missing}
@@ -315,7 +328,7 @@ recover     Check the exact stored run including session, current version and pr
             Trusted runtime: {operation, issueId, exclusive, remoteReconciled, localPreserved}.
             renew: same session, ownerVerified, revoked=false. release: handoffSaved and
             verified ownerReleased or Alex's alexReleasedRun matching a revoked run token.
-            Release only the claim. Preserve stage, holds, PR and pending decisions.
+            Remove only that claim and Executor label. Preserve stage, holds, PR and pending decisions.
             Conditional update and readback required. Never requeue on expiry.
 publish     Check run, exact tested head and ownership before publishing
 checkpoint  Build Linear links and progress from remote {repository, slug, branch,
@@ -362,11 +375,19 @@ export async function claim(scope, id, run, { exclusive, read, write }) {
     const current = await read(id);
     if (Date.parse(expiresAt) <= Date.now() || current.id !== id || !present(current.version) ||
         !check({ action: 'queue', scope, issues: [current] }).includes(id)) return false;
-    await write(id, { state: 'Claimed', claim: { ...lease, previous: current.version } });
+    const previous = current.version;
+    const labels = [...current.labels];
+    // The writer must condition the change on this snapshot at commit and
+    // add the executor label alongside the lease, preserving all other labels.
+    const expected = Object.freeze({ ...current, labels: Object.freeze(labels) });
+    if (await write(id, { state: 'Claimed', executorLabel: executor,
+      claim: { ...lease, previous } }, expected) === false) return false;
     const saved = await read(id);
-    return matches(scope, saved) && saved.id === id && clear(saved) && eligible(saved) && saved.openPR === false &&
-      saved.state === 'Claimed' && present(saved.version) && saved.version !== current.version &&
-      saved.claim?.previous === current.version && owns(saved, { ...lease, version: saved.version });
+    return matches(scope, saved) && saved.team === expected.team && saved.id === id &&
+      clear(saved) && eligible(saved) && saved.openPR === false &&
+      saved.state === 'Claimed' && present(saved.version) && saved.version !== previous &&
+      labels.every(label => saved.labels.includes(label)) && saved.claim?.previous === previous &&
+      owns(saved, { ...lease, version: saved.version });
   });
 }
 

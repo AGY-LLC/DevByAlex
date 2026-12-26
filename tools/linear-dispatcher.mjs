@@ -114,11 +114,8 @@ export function dispatcher(directory, id) {
     if (!preflight(scope, runtime) || !text(run?.version) ||
         typeof read !== 'function' || typeof writeIfReady !== 'function') return false;
     const { executor, token, expiresAt, version } = run;
-    const expected = Object.freeze({ id: issueId, workspace: scope.workspace, team: scope.teams[0],
-      repository: scope.repository, version, state: 'Ready', claim: null, hold: false, blocked: false,
-      pendingDecision: false, prHold: false, openPR: false });
     return withIssue(scope, issueId, async () => {
-      let attempted = false, refused = false, saved, labels;
+      let attempted = false, refused = false, saved;
       const lease = { executor, token, expiresAt };
       if (run.session !== undefined) lease.session = run.session;
       let accepted;
@@ -130,20 +127,19 @@ export function dispatcher(directory, id) {
             const current = await read(key);
             if (attempted) saved = current;
             else if (current.version !== version || !Array.isArray(current.labels)) return { id: null };
-            else labels = Object.freeze([...current.labels]);
             if (current.pendingDecision !== false || current.independentlyTestable !== true ||
                 current.duplicate !== false || current.newScope !== false ||
                 !(current.defect === false || (current.defect === true && current.reproduced === true)))
               return { id: null };
             return current;
           },
-          write: async (key, patch) => {
-            if (!preflight(scope, runtime) || key !== expected.id) throw Error('Context changed');
+          write: async (key, patch, expected) => {
+            if (!preflight(scope, runtime) || key !== issueId || expected.version !== version) throw Error('Context changed');
             attempted = true;
             try {
               // false means a definitive no-write. All other outcomes must
               // match the fresh lease on Linear, including lost responses.
-              refused = await writeIfReady(Object.freeze({ ...expected, labels }), patch) === false;
+              refused = await writeIfReady(expected, patch) === false;
             }
             catch { /* A lost response may follow a successful write. Read back exactly once. */ }
           },
@@ -173,7 +169,9 @@ Include matching scope.slug and runtime.slug. Set coordination.conditionalClaims
 after verifying the writer can condition the change on the same unheld Ready version.
 Import dispatcher(directory, id). Use claim(scope, issueId, run, {read, writeIfReady}, runtime).
 Pass the selected version in run.version. writeIfReady(expected, patch) must enforce
-the conditions including exact live labels at commit or refuse with false. Never use unconditional issueUpdate.
+the full snapshot, including null assignee, delegate and executorLabel, at commit. Save
+the claim and add its Executor label together. Refuse with false on any mismatch.
+Never use unconditional issueUpdate.
 A denial returns false. Start only on
 confirmed readback with the returned lease version. Use withIssue(scope, issueId, fn)
 for checkpoints and withPromotion(scope, fn) around the complete promotion gate.

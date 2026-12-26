@@ -4,7 +4,7 @@
 // or revoking it rotates its ID. The writer must compare the full snapshot and
 // grant at commit, or refuse. An unconditional issue update is not sufficient.
 import { isDeepStrictEqual as same } from 'node:util';
-import { check, sessionReference } from '../knowledge/workflow/linear.mjs';
+import { check, ownershipMatches, sessionReference } from '../knowledge/workflow/linear.mjs';
 
 const text = s => typeof s === 'string' && s.trim().length > 0;
 const sha = s => typeof s === 'string' && /^[a-f0-9]{40}$/.test(s);
@@ -32,7 +32,7 @@ function valid({ scope, issueId, run, version }, { issue, remote, saved, pr }, g
       !same(grant.run, run) || !session(run.session) || !text(run.executor) || !text(run.token) ||
       !live(run)) return false;
   if (issue.id !== issueId || !text(issue.version) || scope.teams.length !== 1 ||
-      issue.assignee !== null || issue.openPR !== true || issue.duplicate !== false ||
+      issue.openPR !== true || issue.duplicate !== false ||
       issue.verifiedScope !== true || issue.newScope !== false || issue.independentlyTestable !== true ||
       !(issue.defect === false || (issue.defect === true && issue.reproduced === true))) return false;
   if (!text(scope.base) || pr.target !== scope.base || !sha(pr.base) || pr.liveBase !== pr.base ||
@@ -42,16 +42,15 @@ function valid({ scope, issueId, run, version }, { issue, remote, saved, pr }, g
       pr.number !== remote.pr || pr.head !== remote.head || pr.liveHead !== pr.head) return false;
   // resume verifies the complete checkpoint, issue, live head, labels and holds.
   if (!check({ action: 'resume', scope, issues: [issue], remote, saved })) return false;
-  const owners = issue.labels.filter(label => /^executor\s*›/i.test(label.trim()));
+  if (!ownershipMatches(issue, start ? run.executor : null)) return false;
   if (!start) return issue.state === 'Open' && grant.version === issue.version &&
-    issue.claim === null && prior.session === saved.session && issue.executorLabel === null && !owners.length;
+    issue.claim === null && prior.session === saved.session;
   const c = issue.claim;
   return issue.state === 'Claimed' && version === issue.version && version !== grant.version &&
     text(c?.previous) && c.previous !== version && c.previous !== grant.version &&
     c.handoff === grant.id && c.releasedVersion === grant.version &&
     c.session === run.session && c.token === run.token && c.executor === run.executor &&
-    c.expiresAt === run.expiresAt && issue.executorLabel === run.executor &&
-    same(owners, ['Executor › ' + run.executor]);
+    c.expiresAt === run.expiresAt;
 }
 
 // writeIfCurrent receives a patch to the normalized issue and, at claim, the
