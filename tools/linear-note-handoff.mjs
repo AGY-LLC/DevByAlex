@@ -9,6 +9,7 @@
 // A new Ready revision and a fresh policy are still required for a successor.
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
+import { laterNoteVersion } from './linear-note-history.mjs';
 import { noteBody } from './linear-claim-writer.mjs';
 import { reservationEligible } from './linear-reservation-policy.mjs';
 
@@ -41,6 +42,8 @@ function verified(before, evidence) {
   // The only accepted delta in the Ready snapshot is the handoff revision.
   // Require the actual note, even when its initial append timed out.
   return text(issue.version) && issue.version !== ready.version &&
+    (!Object.hasOwn(r, 'noteVersion') || (r.pending === 'noted' &&
+      laterNoteVersion(ready.version, r.noteVersion) && laterNoteVersion(r.noteVersion, issue.version))) &&
     same(issue, { ...ready, version: issue.version }) && evidence.complete === true &&
     uuid(notes?.[0]?.id) && (r.pending === 'note' || r.noteId === notes[0].id) &&
     same(notes, [{ id: notes[0].id, issue: r.issue, body: noteBody(r), coordinatorAuthored: true }]) &&
@@ -115,6 +118,8 @@ export function matchesNoteHandoff(old, receipt) {
       !uuid(decision?.approvalId) || !uuid(decision.handoffId) || !uuid(old.notice) || !uuid(old.noteId) ||
       old.noteId === decision.handoffId || old.state !== 'released' || Object.hasOwn(old, 'pending') ||
       ![old.rev, old.run, old.epoch, old.grantRevision].every(uuid) || !text(old.version) ||
+      (Object.hasOwn(old, 'noteVersion') && (!laterNoteVersion(old.readyVersion, old.noteVersion) ||
+        !laterNoteVersion(old.noteVersion, old.version))) ||
       !text(old.readyVersion) || old.version === old.readyVersion) return false;
   const { ownerReleased, revoked, alexReleasedRun } = decision;
   return ((ownerReleased === true && revoked === false && alexReleasedRun === null) ||

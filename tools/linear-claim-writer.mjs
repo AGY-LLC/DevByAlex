@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
 import { check } from '../knowledge/workflow/linear.mjs';
+import { completeNoteContext, onlyNewNote } from './linear-note-history.mjs';
 import { reservationEligible } from './linear-reservation-policy.mjs';
 
 const uuid = v => typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v);
@@ -73,7 +74,7 @@ export function noteBody(r) {
 }
 
 async function transition(input, { pool, scope: route, authenticate, readLive, acknowledgedVersion,
-  appendNote, readNote }, confirm, note = false) {
+  appendNote, readNote, readNoteContext }, confirm, note = false) {
   // pg-pool removes its idle error listener on checkout. A connection can
   // drop between queries while we await tracker or identity evidence.
   const lost = new AbortController();
@@ -129,7 +130,8 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     const mirror = note ? null : projection(r, ready);
     const next = { ...r, rev: randomUUID() };
     let expected = ready;
-    let receipt;
+    let receipt, before;
+    const context = () => external(() => readNoteContext(req.issue));
     if (note && confirm) {
       if (r.state !== 'sealed' || r.pending !== 'note' || !uuid(r.notice) ||
           Object.hasOwn(r, 'noteId') || Object.hasOwn(r, 'projection')) return deny('receipt');
@@ -152,13 +154,26 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     }
     const current = async () => {
       const live = await external(() => readLive(req.issue));
-      if (!same(live, expected) || !same(await external(authenticate), actor)) return false;
+      if (!same(await external(authenticate), actor)) return false;
+      if (before && receipt) {
+        // Freeze the observed revision for all later reads. The approved
+        // Ready revision stays untouched. Only a sealed note can use this.
+        if (!onlyNewNote(before, await context(), receipt, live.version)) return false;
+        next.noteVersion ??= live.version;
+        return same(live, { ...ready, version: next.noteVersion }) &&
+          same(receipt, await external(() => readNote(req.issue, receipt.id)));
+      }
+      if (!same(live, expected)) return false;
       if (note) return !receipt || same(receipt, await external(() => readNote(req.issue, receipt.id)));
       return !confirm || check({ action: 'start', scope, issues: [live],
         run: { ...mirror.claim, version: live.version } });
     };
     if (!await current()) return deny('changed');
     if (note && confirm) {
+      if (readNoteContext !== undefined) {
+        before = structuredClone(await context());
+        if (!completeNoteContext(before, req.issue, ready.version) || !await current()) return deny('changed');
+      }
       // Recheck the database clock after waiting on locks and live reads.
       const valid = await client.query(`SELECT 1 FROM agy_claim_authority a JOIN agy_claims c USING(issue_key)
         WHERE a.issue_key=$1 AND ${livePolicy} AND ${liveLease} AND c.record=$4::jsonb`, [...args, r]);

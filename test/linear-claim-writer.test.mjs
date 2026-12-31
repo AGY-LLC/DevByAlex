@@ -275,8 +275,8 @@ test('a missing, mismatched or uncertain note stays reserved without a duplicate
   }
 });
 
-async function handoffFixture(provider = 'codex', lost = false, postCommit = false) {
-  const f = notes(provider);
+async function handoffFixture(provider = 'codex', lost = false, postCommit = false, history = false) {
+  const f = history ? timestamped(provider) : notes(provider);
   if (lost) {
     const add = f.host.appendNote;
     f.host.appendNote = input => { add(input); throw Error('late'); };
@@ -296,7 +296,7 @@ async function handoffFixture(provider = 'codex', lost = false, postCommit = fal
   const { secret, ...req } = f.req;
   req.revision = f.db.record.rev;
   const reference = f.db.record.notice;
-  const issue = { ...f.ready, version: id() };
+  const issue = { ...f.ready, version: history ? stamp(2) : id() };
   const handoff = { id: id(), issue: req.issue, reference,
     version: issue.version, coordinatorAuthored: true, handoffSaved: true };
   const evidence = { issue, complete: true, notes: f.comments, handoff };
@@ -506,5 +506,106 @@ test('quarantine never clears on missing or conflicting receipts, changed owners
     const result = await releaseReservationNote(f.req, f.host);
     assert(!result.ok && !result.canStart, String(change));
     assert.deepEqual(f.db.record, before);
+  }
+});
+
+const stamp = offset => new Date(1700000000000 + offset).toISOString();
+
+function timestamped(provider) {
+  const f = notes(provider);
+  f.live.version = f.ready.version = f.db.record.version = f.db.record.readyVersion = stamp(0);
+  const old = { id: id(), issue: f.req.issue, body: 'Prior feedback', coordinatorAuthored: false };
+  const append = f.host.appendNote;
+  f.host.appendNote = input => { f.live.version = stamp(1); return append(input); };
+  f.host.readNoteContext = issue => ({
+    complete: true, issue: { id: issue, updatedAt: f.live.version, title: 'Example', description: null, relations: [] },
+    history: [{ state: 'Ready' }], comments: [structuredClone(old), ...structuredClone(f.comments)]
+  });
+  return f;
+}
+
+test('an authenticated note alone may advance the observed timestamp without changing Ready or permitting work', async () => {
+  for (const provider of ['codex', 'claude']) {
+    const f = timestamped(provider);
+    const result = await noteReservation(f.req, f.host);
+    assert.equal(result.ok, true);
+    assert.equal(result.canStart, false);
+    assert.equal(f.db.record.version, stamp(0));
+    assert.equal(f.db.record.readyVersion, stamp(0));
+    assert.equal(f.db.record.noteVersion, stamp(1));
+    assert.equal(f.db.record.pending, 'noted');
+    assert.equal(f.db.record.state, 'sealed');
+    assert.equal(f.db.record.noteId, f.comments[0].id);
+    assert.deepEqual(f.live, { ...f.ready, version: stamp(1) });
+    assert(!JSON.stringify(f.db.record).includes('Prior feedback'));
+    assert.equal((await noteReservation({ ...f.req, revision: f.db.record.rev }, f.host)).ok, false);
+    assert.equal(f.comments.length, 1);
+  }
+});
+
+test('require complete history before posting and only the verified note in every subsequent read', async () => {
+  for (const provider of ['codex', 'claude']) {
+    for (const modify of [
+      c => { c.complete = false; }, c => { c.issue.id = id(); }, c => { c.issue.updatedAt = stamp(-1); },
+      c => { delete c.issue.relations; }, c => { delete c.issue.description; }, c => { delete c.history; },
+      c => { c.comments.push(c.comments[0]); }
+    ]) {
+      const f = timestamped(provider);
+      const read = f.host.readNoteContext;
+      f.host.readNoteContext = key => { const c = read(key); modify(c); return c; };
+      assert.equal((await noteReservation(f.req, f.host)).ok, false);
+      assert.equal(f.comments.length, 0);
+    }
+    for (const modify of [
+      c => { c.complete = false; }, c => { c.issue.description = 'Changed scope'; },
+      c => { c.issue.relations.push(id()); }, c => { c.history.push({ state: 'Blocked' }); },
+      c => { c.comments[0].body = 'Edited'; }, c => { c.comments.shift(); },
+      c => { c.comments[1].id = id(); }, c => { c.comments[1].coordinatorAuthored = false; },
+      c => { c.comments[1].body += 'edited'; }, c => { c.comments.push({ ...c.comments[1], id: id() }); },
+      c => { c.comments.push({ ...c.comments[0], id: id(), body: 'Please wait' }); },
+      (c, f) => { c.issue.updatedAt = f.live.version = stamp(-1); },
+      (c, f) => { c.issue.updatedAt = f.live.version = stamp(0); },
+      (c, f) => { f.live.hold = true; }, (c, f) => { f.live.githubVersion = id(); },
+      (c, f) => { f.live.assignee = id(); }, (c, f) => { f.live.labels.push('Alex decision'); }
+    ]) {
+      const f = timestamped(provider);
+      const read = f.host.readNoteContext;
+      f.host.readNoteContext = key => { const c = read(key); if (f.comments.length) modify(c, f); return c; };
+      assert.equal((await noteReservation(f.req, f.host)).ok, false);
+      assert.equal(f.comments.length, 1);
+      assert.equal(f.db.record.pending, 'note');
+    }
+  }
+});
+
+test('a second timestamp change or lost history after commit requires reconciliation', async () => {
+  for (const late of [true, false]) {
+    const f = timestamped('codex');
+    const read = f.host.readNoteContext;
+    let reads = 0;
+    f.host.readNoteContext = key => {
+      if (late && f.db.commits === 2) throw Error('missing last page');
+      if (!late && ++reads === 2) f.live.version = stamp(2);
+      return read(key);
+    };
+    assert.deepEqual(await noteReservation(f.req, f.host), { ok: false, canStart: false, reason: 'reconcile' });
+    assert.equal(f.db.record.state, late ? 'reconcile' : 'sealed');
+    assert.equal(f.comments.length, 1);
+  }
+});
+
+test('a handoff needs its own newer revision, including after a lost final read', async () => {
+  for (const lost of [false, true]) {
+    for (const version of [stamp(1), stamp(2), id()]) {
+      const f = await handoffFixture('claude', false, lost, true);
+      f.issue.version = f.handoff.version = f.approval.target.version = version;
+      const result = await releaseReservationNote(f.req, f.host);
+      assert.equal(result.ok, version === stamp(2));
+      assert.equal(result.canStart, false);
+      if (result.ok) {
+        assert(matchesNoteHandoff(f.db.record, result.handoff));
+        assert(!matchesNoteHandoff({ ...f.db.record, noteVersion: version }, result.handoff));
+      }
+    }
   }
 });
