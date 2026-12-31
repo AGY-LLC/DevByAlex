@@ -13,6 +13,7 @@ import { noteBody } from './linear-claim-writer.mjs';
 import { reservationEligible } from './linear-reservation-policy.mjs';
 
 const uuid = s => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
+const text = v => typeof v === 'string' && !!v && v.trim() === v && !/[\x00-\x1f\x7f]/.test(v);
 const deny = reason => ({ ok: false, canStart: false, reason });
 
 function ownerOf(scope, req, { record: r, ready, participants }) {
@@ -33,7 +34,7 @@ function verified(before, evidence) {
   const { issue, notes, handoff } = evidence;
   // The only accepted delta in the Ready snapshot is the handoff revision.
   // Require the actual note, even when its initial append timed out.
-  return typeof issue.version === 'string' && !!issue.version.trim() && issue.version !== ready.version &&
+  return text(issue.version) && issue.version !== ready.version &&
     same(issue, { ...ready, version: issue.version }) && evidence.complete === true &&
     uuid(notes?.[0]?.id) && (r.pending === 'note' || r.noteId === notes[0].id) &&
     same(notes, [{ id: notes[0].id, issue: r.issue, body: noteBody(r), coordinatorAuthored: true }]) &&
@@ -89,7 +90,7 @@ export async function releaseReservationNote(input, {
       return checked;
     });
     if (!checked || written !== true || !await current() ||
-        !same(await readRecord(key), { ...before, record: released })) return deny('reconcile');
+        !same(await readRecord(key), { ...before, record: released }) || !await current()) return deny('reconcile');
     return { ok: true, canStart: false, handoff: { run: r.run, revision: released.rev,
       epoch: r.epoch, grantRevision: r.grantRevision, version: target.version, handoffSaved: true,
       ownerReleased, revoked, alexReleasedRun } };
@@ -102,8 +103,8 @@ export function matchesNoteHandoff(old, receipt) {
   const decision = old?.noteRelease;
   if (!uuid(decision?.approvalId) || !uuid(decision.handoffId) || !uuid(old.notice) || !uuid(old.noteId) ||
       old.noteId === decision.handoffId || old.state !== 'released' || Object.hasOwn(old, 'pending') ||
-      ![old.rev, old.run, old.epoch, old.grantRevision].every(uuid) || typeof old.version !== 'string' ||
-      !old.version.trim() || old.version === old.readyVersion) return false;
+      ![old.rev, old.run, old.epoch, old.grantRevision].every(uuid) || !text(old.version) ||
+      !text(old.readyVersion) || old.version === old.readyVersion) return false;
   const { ownerReleased, revoked, alexReleasedRun } = decision;
   return ((ownerReleased === true && revoked === false && alexReleasedRun === null) ||
     (ownerReleased === false && revoked === true && alexReleasedRun === old.run)) &&

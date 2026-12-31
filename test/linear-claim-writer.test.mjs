@@ -414,3 +414,37 @@ test('successor validation binds the receipt to the actual release decision and 
   assert(!matchesNoteHandoff({ ...f.db.record, pending: 'note' }, handoff));
   assert(!matchesNoteHandoff({ ...f.db.record, noteRelease: null }, handoff));
 });
+
+test('a malformed handoff version cannot be recorded or accepted by the publisher', async () => {
+  for (const version of [' leading', 'trailing ', 'embedded\nline', 'control\x00', '\t', '']) {
+    const f = await handoffFixture();
+    f.approval.target.version = f.handoff.version = f.issue.version = version;
+    assert.equal((await releaseReservationNote(f.req, f.host)).ok, false);
+    assert.equal(f.db.record.state, 'sealed');
+    const good = await handoffFixture();
+    const { handoff } = await releaseReservationNote(good.req, good.host);
+    assert(!matchesNoteHandoff({ ...good.db.record, version }, { ...handoff, version }));
+  }
+});
+
+test('recheck expiry, revocation and the live task after the final primary read', async () => {
+  for (const mode of ['elapsed', 'expired', 'withdrawn', 'hold']) {
+    const f = await handoffFixture();
+    const start = Date.now();
+    let time = start; f.host.clock = () => time;
+    const read = f.host.readRecord;
+    if (mode === 'expired') f.approval.validUntil = start + 100;
+    f.host.readRecord = key => {
+      const snapshot = read(key);
+      if (snapshot.record.state === 'released') {
+        if (mode === 'withdrawn') f.approval.active = false;
+        if (mode === 'elapsed') time = start + 10_000;
+        if (mode === 'expired') time = start + 100;
+        if (mode === 'hold') f.issue.hold = true;
+      }
+      return snapshot;
+    };
+    assert.deepEqual(await releaseReservationNote(f.req, f.host),
+      { ok: false, canStart: false, reason: 'reconcile' });
+  }
+});
