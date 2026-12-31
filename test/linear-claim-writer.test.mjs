@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID as id, createHash } from 'node:crypto';
@@ -23,8 +24,8 @@ function fixture(provider = 'codex') {
   // Transaction boundary double. PostgreSQL lock timing is tested separately.
   let pending;
   const result = value => value ? { rows: [structuredClone(value)], rowCount: 1 } : { rows: [], rowCount: 0 };
-  const client = {
-    getTransactionStatus: () => 'I', release() { pending = undefined; },
+  const client = Object.assign(new EventEmitter(), {
+    getTransactionStatus: () => 'I', release(discard) { db.discard = discard; pending = undefined; },
     async query(sql, args) {
       if (/^(BEGIN|SET)/.test(sql)) return {};
       if (sql.startsWith('SELECT ready')) return result({ ready: db.ready, participants: db.participants });
@@ -47,12 +48,12 @@ function fixture(provider = 'codex') {
       if (db.lost) throw Error('response lost');
       return { command: 'COMMIT' };
     }
-  };
+  });
   const pool = { connect: async () => client, query: async (_, args) => {
     if (db.record.rev === args[1]) db.record = args[3];
   } };
   const host = { scope, pool, authenticate: () => actor, readLive: () => ready };
-  return { req, host, actor, ready, db };
+  return { req, host, actor, ready, db, client };
 }
 
 async function sealed(f) {
@@ -148,5 +149,23 @@ test('a changed read rolls back, uncertain commits quarantine only the attempted
       else if (hazard === 'successor') assert.equal(f.db.record.rev, successor);
       else assert.equal(f.db.commits, Number(confirm));
     }
+  }
+});
+
+test('socket failure during a stalled read interrupts it and discards the checked-out client', async () => {
+  for (const failAt of [1, 3]) {
+    const f = fixture();
+    let reads = 0;
+    f.host.readLive = () => {
+      if (++reads !== failAt) return f.ready;
+      setImmediate(() => f.client.emit('error', Error('disconnected')));
+      return new Promise(() => {});
+    };
+    const out = await sealClaim(f.req, f.host);
+    assert.equal(out.ok, false);
+    assert.equal(out.canStart, false);
+    assert.equal(f.db.discard, true);
+    assert.equal(f.client.listenerCount('error'), 0);
+    assert.equal(f.db.record.state, failAt === 1 ? 'held' : 'reconcile');
   }
 });

@@ -49,7 +49,33 @@ export function confirmClaim(input, host) {
 }
 
 async function transition(input, { pool, scope: route, authenticate, readLive, acknowledgedVersion }, confirm) {
+  // pg-pool removes its idle error listener on checkout. A connection can
+  // drop between queries while we await tracker or identity evidence.
+  const lost = new AbortController();
+  const disconnect = () => lost.abort();
+  const signal = AbortSignal.any([lost.signal, AbortSignal.timeout(10_000)]);
+  async function external(read) {
+    signal.throwIfAborted();
+    let stop;
+    const interrupted = new Promise((_, reject) => {
+      stop = () => reject(Error('Read interrupted'));
+      signal.addEventListener('abort', stop, { once: true });
+    });
+    try {
+      const result = await Promise.race([interrupted, Promise.resolve().then(read)]);
+      signal.throwIfAborted();
+      return structuredClone(result);
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
+  }
   let client, discard = true, attempted;
+  function release() {
+    if (!client) return;
+    client.off('error', disconnect);
+    client.release(discard || lost.signal.aborted);
+    client = null;
+  }
   try {
     const req = structuredClone(input), scope = structuredClone(route);
     if (!same(Object.keys(req).sort(), [...fields].sort()) || !fields.every(k => uuid(req[k])) ||
@@ -57,9 +83,11 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     const key = scope.workspace + '/' + req.issue;
     const args = [key, req.grantRevision, req.revision];
     const start = performance.now();
-    const actor = structuredClone(await authenticate());
+    const actor = await external(authenticate);
     if (!actor) return deny('identity');
     client = await pool.connect();
+    client.on('error', disconnect);
+    signal.throwIfAborted();
     if (client.getTransactionStatus() !== 'I') return deny('connection');
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     await client.query("SET LOCAL statement_timeout='9s'");
@@ -91,8 +119,8 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
       Object.assign(next, { state: 'sealed', pending: 'claim', projection: mirror });
     }
     const current = async () => {
-      const live = structuredClone(await readLive(req.issue));
-      if (!same(live, expected) || !same(await authenticate(), actor)) return false;
+      const live = await external(() => readLive(req.issue));
+      if (!same(live, expected) || !same(await external(authenticate), actor)) return false;
       return !confirm || check({ action: 'start', scope, issues: [live],
         run: { ...mirror.claim, version: live.version } });
     };
@@ -108,11 +136,12 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     const saved = [key, req.grantRevision, next.rev, next];
     if ((await client.query(valid + " AND clock_timestamp()<transaction_timestamp()+interval '10 seconds'",
       saved)).rowCount !== 1) return deny('changed');
+    signal.throwIfAborted();
     attempted = { key, next };
     if ((await client.query('COMMIT')).command !== 'COMMIT') throw Error();
     discard = false;
     if (!await current() || (await client.query(valid, saved)).rowCount !== 1 ||
-        Date.now() >= r.expiresAt || performance.now() - start >= 10_000) throw Error();
+        signal.aborted || Date.now() >= r.expiresAt || performance.now() - start >= 10_000) throw Error();
     return { ok: true, canStart: false, revision: next.rev, confirmed: confirm,
       ...(confirm ? { version: next.version } : { projection: mirror }) };
   } catch {
@@ -120,7 +149,8 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     // Release the checked-out client before using a one-connection pool.
     // A lost commit can leave a seal or a finalized row. Quarantine only
     // this attempt, never overwrite a successor or retry with a newer ID.
-    if (client) { client.release(true); client = null; }
+    discard = true;
+    release();
     const { key, next } = attempted;
     try {
       const row = { ...next, state: 'reconcile', rev: randomUUID() };
@@ -130,6 +160,6 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     return deny('reconcile');
   } finally {
     // Destroy uncommitted connections so no transaction returns to the pool.
-    if (client) client.release(discard);
+    release();
   }
 }
