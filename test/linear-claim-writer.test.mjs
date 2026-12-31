@@ -1,3 +1,5 @@
+import { isDeepStrictEqual as same } from 'node:util';
+import { releaseReservationNote, matchesNoteHandoff } from '../tools/linear-note-handoff.mjs';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -271,4 +273,144 @@ test('a missing, mismatched or uncertain note stays reserved without a duplicate
     assert.equal((await noteReservation({ ...f.req, revision: f.db.record.rev }, f.host)).ok, false);
     assert.equal(f.comments.length, 1);
   }
+});
+
+async function handoffFixture(provider = 'codex', lost = false) {
+  const f = notes(provider);
+  if (lost) {
+    const add = f.host.appendNote;
+    f.host.appendNote = input => { add(input); throw Error('late'); };
+  }
+  const initial = await noteReservation(f.req, f.host);
+  assert.equal(initial.ok, !lost);
+  const { secret, ...req } = f.req;
+  req.revision = f.db.record.rev;
+  const reference = f.db.record.notice;
+  const issue = { ...f.ready, version: id() };
+  const handoff = { id: id(), issue: req.issue, reference,
+    version: issue.version, coordinatorAuthored: true, handoffSaved: true };
+  const evidence = { issue, complete: true, notes: f.comments, handoff };
+  const target = structuredClone({ ...req, scope: f.host.scope, owner: f.actor,
+    reference, noteId: f.comments[0].id, handoffId: handoff.id, version: issue.version });
+  const approval = { target, approvalId: id(), validUntil: Date.now() + 60_000, active: true,
+    writersFenced: true, localPreserved: true, noWorkStarted: true, remoteReconciled: true,
+    ownerReleased: true, revoked: false, alexReleasedRun: null };
+  const key = f.ready.workspace + '/' + req.issue;
+  const readRecord = k => {
+    assert.equal(k, key);
+    return { record: f.db.record, ready: f.ready, participants: f.db.participants };
+  };
+  const host = { scope: f.host.scope, readRecord, readEvidence: () => evidence,
+    authorize: () => approval,
+    releaseIfCurrent: async (tx, current) => {
+      if (!await current() || !same(tx.approval, approval) || !same(tx.before, readRecord(tx.key))) return false;
+      f.db.record = structuredClone(tx.released);
+      return true;
+    } };
+  return { ...f, req, host, approval, evidence, handoff, issue, secret };
+}
+
+test('a sleeping owner remains reserved until a verified handoff, including a late comment', async () => {
+  for (const provider of ['codex', 'claude']) for (const lost of [true, false]) {
+    const f = await handoffFixture(provider, lost);
+    const { db, host, req, evidence, actor, approval } = f;
+    const before = structuredClone(evidence);
+    host.clock = () => db.record.expiresAt + 1000;
+    approval.validUntil = host.clock() + 60_000;
+    approval.ownerReleased = false;
+    assert.equal((await releaseReservationNote(req, host)).ok, false);
+    assert.equal(db.record.state, 'sealed');
+    approval.ownerReleased = true;
+    const results = await Promise.all(Array.from({ length: 8 }, () => releaseReservationNote(req, host)));
+    assert(results.every(x => x.canStart === false));
+    assert.equal(results.filter(x => x.ok).length, 1);
+    const h = results.find(x => x.ok).handoff;
+    assert.equal(h.run, actor.run);
+    assert.equal(h.revision, db.record.rev);
+    assert.notEqual(h.revision, req.revision);
+    assert.equal(db.record.state, 'released');
+    assert.equal(db.record.pending, undefined);
+    assert.equal(db.record.noteRelease.handoffId, f.handoff.id);
+    assert.equal(db.record.noteRelease.approvalId, approval.approvalId);
+    assert.equal(db.record.noteId, f.comments[0].id);
+    assert.deepEqual(evidence, before);
+    assert.equal((await releaseReservationNote(req, host)).ok, false);
+  }
+});
+
+test('manual release requires the independently revoked run and an explicit matching decision', async () => {
+  const f = await handoffFixture();
+  const { req, host, approval, actor, db } = f;
+  Object.assign(approval, { ownerReleased: false, revoked: true, alexReleasedRun: id() });
+  assert.equal((await releaseReservationNote(req, host)).ok, false);
+  approval.alexReleasedRun = actor.run;
+  approval.revoked = false;
+  assert.equal((await releaseReservationNote(req, host)).ok, false);
+  approval.revoked = true;
+  const result = await releaseReservationNote(req, host);
+  assert(result.ok && !result.canStart);
+  assert.equal(result.handoff.alexReleasedRun, actor.run);
+  assert.equal(db.record.noteRelease.ownerReleased, false);
+});
+
+test('reject missing evidence, spoofed approvals, wrong session, changed route and competing work', async () => {
+  for (const change of [
+    ...['ownerReleased', 'writersFenced', 'active', 'localPreserved', 'noWorkStarted',
+      'remoteReconciled'].map(flag => f => { f.approval[flag] = false; }),
+    ...['epoch', 'revision', 'issue', 'grantRevision'].map(k => f => { f.req[k] = id(); }),
+    f => { f.req.ownerReleased = true; }, f => { f.approval.target.owner.session = 'codex:' + id(); },
+    f => { f.approval.target.noteId = id(); }, f => { f.approval.target.version = id(); },
+    f => { f.approval.validUntil = Date.now() - 1; }, f => { f.host.scope.checkout = '999'; },
+    f => { f.handoff.coordinatorAuthored = false; }, f => { f.handoff.handoffSaved = false; },
+    f => { f.handoff.reference = id(); }, f => { f.comments[0].coordinatorAuthored = false; },
+    f => { f.evidence.complete = false; }, f => { f.comments[0].body += ' edited'; },
+    f => { f.comments.push({ ...f.comments[0], id: id() }); }, f => { f.comments.length = 0; },
+    f => { f.issue.state = 'Blocked'; }, f => { f.issue.labels = ['Alex decision']; },
+    f => { f.issue.githubVersion = id(); }, f => { f.issue.assignee = id(); },
+    f => { f.issue.version = f.ready.version; }, f => { f.issue.openPR = true; },
+    f => { f.db.record.pending = 'claim'; }, f => { f.db.record.state = 'reconcile'; },
+    f => { f.db.record.noteId = id(); }, f => { f.db.record.rev = id(); }
+  ]) {
+    const f = await handoffFixture();
+    change(f);
+    const before = structuredClone(f.db.record);
+    const out = await releaseReservationNote(f.req, f.host);
+    assert(!out.ok && !out.canStart, String(change));
+    assert.deepEqual(f.db.record, before);
+  }
+});
+
+test('late change or lost commit blocks acknowledgment and never repeats the handoff', async () => {
+  for (const race of ['hold', 'grant', 'lost', 'successor']) {
+    const f = await handoffFixture();
+    const write = f.host.releaseIfCurrent;
+    const successor = id();
+    f.host.releaseIfCurrent = async (tx, current) => {
+      if (race === 'hold') f.issue.prHold = true;
+      if (race === 'grant') f.approval.approvalId = id();
+      const ok = await write(tx, current);
+      if (race === 'lost') throw Error('lost acknowledgment');
+      if (race === 'successor') f.db.record.rev = successor;
+      return ok;
+    };
+    assert.deepEqual(await releaseReservationNote(f.req, f.host), { ok: false, canStart: false, reason: 'reconcile' });
+    if (race === 'successor') assert.equal(f.db.record.rev, successor);
+    if (race === 'hold' || race === 'grant') assert.equal(f.db.record.state, 'sealed');
+    if (race === 'lost') {
+      assert.equal(f.db.record.state, 'released');
+      assert.equal((await releaseReservationNote(f.req, f.host)).ok, false);
+    }
+  }
+});
+
+test('successor validation binds the receipt to the actual release decision and revision', async () => {
+  const f = await handoffFixture();
+  const { handoff } = await releaseReservationNote(f.req, f.host);
+  assert(matchesNoteHandoff(f.db.record, handoff));
+  for (const invalid of [
+    { ...handoff, revision: id() }, { ...handoff, handoffSaved: false },
+    { ...handoff, ownerReleased: false, revoked: true, alexReleasedRun: handoff.run }
+  ]) assert(!matchesNoteHandoff(f.db.record, invalid));
+  assert(!matchesNoteHandoff({ ...f.db.record, pending: 'note' }, handoff));
+  assert(!matchesNoteHandoff({ ...f.db.record, noteRelease: null }, handoff));
 });

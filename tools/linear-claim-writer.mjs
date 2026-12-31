@@ -67,7 +67,7 @@ export async function noteReservation(input, host) {
   }
 }
 
-function noteBody(r) {
+export function noteBody(r) {
   return `Reservation only · ${r.executor} · reference ${r.notice} · check in by ${new Date(r.expiresAt).toISOString()}. ` +
     'Check current ownership with the coordinator. Expiry does not release the reservation.';
 }
