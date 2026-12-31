@@ -204,6 +204,9 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     const { key, next } = attempted;
     try {
       const row = { ...next, state: 'reconcile', rev: randomUUID() };
+      // This CAS can match only a committed receipt, never the earlier
+      // attempt to seal a reservation or a later owner's row.
+      if (note && confirm) row.unconfirmedNoteRevision = next.rev;
       await pool.query(`UPDATE agy_claims SET row_version=$3, record=$4::jsonb
         WHERE issue_key=$1 AND row_version=$2 AND record=$5::jsonb`, [key, next.rev, row.rev, row, next]);
     } catch { /* Retain the existing reservation for reconciliation. */ }

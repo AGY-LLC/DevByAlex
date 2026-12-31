@@ -17,7 +17,13 @@ const text = v => typeof v === 'string' && !!v && v.trim() === v && !/[\x00-\x1f
 const deny = reason => ({ ok: false, canStart: false, reason });
 
 function ownerOf(scope, req, { record: r, ready, participants }) {
-  if (r.state !== 'sealed' || !['note', 'noted'].includes(r.pending) ||
+  // Only the writer's post-commit quarantine can be reconciled here.
+  // A generic quarantine, a failed initial seal or an unknown append stays put.
+  if (Object.hasOwn(r, 'unconfirmedNoteRevision')) {
+    if (r.state !== 'reconcile' || r.pending !== 'noted' ||
+        !uuid(r.unconfirmedNoteRevision) || r.unconfirmedNoteRevision === r.rev) return;
+  } else if (r.state !== 'sealed') return;
+  if (!['note', 'noted'].includes(r.pending) ||
       r.issue !== req.issue || r.rev !== req.revision || r.epoch !== req.epoch ||
       r.grantRevision !== req.grantRevision || !uuid(r.notice) || Object.hasOwn(r, 'projection') ||
       (r.pending === 'note' ? Object.hasOwn(r, 'noteId') : !uuid(r.noteId)) ||
@@ -61,6 +67,9 @@ export async function releaseReservationNote(input, {
     if (!verified(before, evidence)) return deny('evidence');
     const target = { ...req, scope, owner, reference: r.notice, noteId: evidence.notes[0].id,
       handoffId: evidence.handoff.id, version: evidence.issue.version };
+    // Require independent approval for both the committed receipt and
+    // the exact quarantine revision. A normal handoff grant cannot match.
+    if (r.state === 'reconcile') target.unconfirmedNoteRevision = r.unconfirmedNoteRevision;
     const grant = async () => structuredClone(await authorize(structuredClone(target)));
     const approval = await grant();
     const { approvalId, validUntil, ownerReleased, revoked, alexReleasedRun } = approval;
@@ -83,6 +92,7 @@ export async function releaseReservationNote(input, {
       noteId: target.noteId, noteRelease: { approvalId, handoffId: target.handoffId,
         ownerReleased, revoked, alexReleasedRun } };
     delete released.pending;
+    delete released.unconfirmedNoteRevision;
     let checked = false;
     attempted = true;
     const written = await releaseIfCurrent(structuredClone({ key, before, released, approval }), async () => {
@@ -101,7 +111,8 @@ export async function releaseReservationNote(input, {
 // to their normal successor, policy, revision and repository checks.
 export function matchesNoteHandoff(old, receipt) {
   const decision = old?.noteRelease;
-  if (!uuid(decision?.approvalId) || !uuid(decision.handoffId) || !uuid(old.notice) || !uuid(old.noteId) ||
+  if (Object.hasOwn(old ?? {}, 'unconfirmedNoteRevision') ||
+      !uuid(decision?.approvalId) || !uuid(decision.handoffId) || !uuid(old.notice) || !uuid(old.noteId) ||
       old.noteId === decision.handoffId || old.state !== 'released' || Object.hasOwn(old, 'pending') ||
       ![old.rev, old.run, old.epoch, old.grantRevision].every(uuid) || !text(old.version) ||
       !text(old.readyVersion) || old.version === old.readyVersion) return false;

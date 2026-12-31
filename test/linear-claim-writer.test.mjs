@@ -275,14 +275,24 @@ test('a missing, mismatched or uncertain note stays reserved without a duplicate
   }
 });
 
-async function handoffFixture(provider = 'codex', lost = false) {
+async function handoffFixture(provider = 'codex', lost = false, postCommit = false) {
   const f = notes(provider);
   if (lost) {
     const add = f.host.appendNote;
     f.host.appendNote = input => { add(input); throw Error('late'); };
   }
+  let committed;
+  if (postCommit) {
+    const read = f.host.readNote;
+    f.host.readNote = (...args) => {
+      if (f.db.commits !== 2) return read(...args);
+      committed = f.db.record.rev;
+      throw Error('tracker unavailable after database commit');
+    };
+  }
   const initial = await noteReservation(f.req, f.host);
-  assert.equal(initial.ok, !lost);
+  assert.equal(initial.ok, !lost && !postCommit);
+  assert.equal(initial.canStart, false);
   const { secret, ...req } = f.req;
   req.revision = f.db.record.rev;
   const reference = f.db.record.notice;
@@ -292,6 +302,13 @@ async function handoffFixture(provider = 'codex', lost = false) {
   const evidence = { issue, complete: true, notes: f.comments, handoff };
   const target = structuredClone({ ...req, scope: f.host.scope, owner: f.actor,
     reference, noteId: f.comments[0].id, handoffId: handoff.id, version: issue.version });
+  if (postCommit) {
+    assert.equal(f.db.record.state, 'reconcile');
+    assert.equal(f.db.record.pending, 'noted');
+    assert.equal(f.db.record.noteId, f.comments[0].id);
+    assert.notEqual(f.db.record.rev, committed);
+    target.unconfirmedNoteRevision = committed;
+  }
   const approval = { target, approvalId: id(), validUntil: Date.now() + 60_000, active: true,
     writersFenced: true, localPreserved: true, noWorkStarted: true, remoteReconciled: true,
     ownerReleased: true, revoked: false, alexReleasedRun: null };
@@ -446,5 +463,48 @@ test('recheck expiry, revocation and the live task after the final primary read'
     };
     assert.deepEqual(await releaseReservationNote(f.req, f.host),
       { ok: false, canStart: false, reason: 'reconcile' });
+  }
+});
+
+test('a committed comment with a failed last read needs a fresh explicit handoff for that revision', async () => {
+  for (const provider of ['codex', 'claude']) for (const manual of [false, true]) {
+    const f = await handoffFixture(provider, false, true);
+    const { approval, db, req, host } = f;
+    assert.equal(db.record.unconfirmedNoteRevision, approval.target.unconfirmedNoteRevision);
+    if (manual) Object.assign(approval, { ownerReleased: false, revoked: true, alexReleasedRun: f.actor.run });
+    const results = await Promise.all(Array.from({ length: 8 }, () => releaseReservationNote(req, host)));
+    assert(results.every(x => x.canStart === false));
+    assert.equal(results.filter(x => x.ok).length, 1);
+    assert.equal(db.record.state, 'released');
+    assert(!Object.hasOwn(db.record, 'unconfirmedNoteRevision'));
+    assert(matchesNoteHandoff(db.record, results.find(x => x.ok).handoff));
+    assert.equal((await releaseReservationNote(req, host)).ok, false);
+    assert.equal(f.comments.length, 1);
+  }
+});
+
+test('quarantine never clears on missing or conflicting receipts, changed ownership, or stale approval', async () => {
+  for (const change of [
+    f => { delete f.db.record.unconfirmedNoteRevision; },
+    f => { delete f.approval.target.unconfirmedNoteRevision; },
+    f => { f.approval.target.unconfirmedNoteRevision = id(); },
+    f => { f.approval.target.unconfirmedNoteRevision = f.db.record.unconfirmedNoteRevision = f.req.revision; },
+    f => { f.db.record.state = 'sealed'; }, f => { f.db.record.pending = 'claim'; },
+    f => { f.db.record.pending = 'note'; delete f.db.record.noteId; },
+    f => { f.comments.length = 0; }, f => { f.comments[0].coordinatorAuthored = false; },
+    f => { f.comments[0].body += ' edited'; }, f => { f.comments[0].id = f.approval.target.noteId = id(); },
+    f => { f.evidence.complete = false; }, f => { f.approval.ownerReleased = false; },
+    f => { f.approval.writersFenced = false; }, f => { f.approval.noWorkStarted = false; },
+    f => { f.approval.remoteReconciled = false; }, f => { f.issue.state = 'Blocked'; },
+    f => { f.issue.pendingDecision = true; }, f => { f.issue.labels = ['Alex decision']; },
+    f => { f.approval.validUntil = Date.now() - 1; }, f => { f.approval.target.owner.run = id(); },
+    f => { f.issue.assignee = id(); }, f => { f.issue.openPR = true; }
+  ]) {
+    const f = await handoffFixture('codex', false, true);
+    change(f);
+    const before = structuredClone(f.db.record);
+    const result = await releaseReservationNote(f.req, f.host);
+    assert(!result.ok && !result.canStart, String(change));
+    assert.deepEqual(f.db.record, before);
   }
 });
