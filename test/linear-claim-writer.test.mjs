@@ -603,9 +603,37 @@ test('a handoff needs its own newer revision, including after a lost final read'
       assert.equal(result.ok, version === stamp(2));
       assert.equal(result.canStart, false);
       if (result.ok) {
-        assert(matchesNoteHandoff(f.db.record, result.handoff));
-        assert(!matchesNoteHandoff({ ...f.db.record, noteVersion: version }, result.handoff));
+        assert(matchesNoteHandoff(f.db.record, result.handoff, stamp(3)));
+        for (const stale of [undefined, id(), stamp(-1), stamp(0), stamp(1), stamp(2)])
+          assert(!matchesNoteHandoff(f.db.record, result.handoff, stale));
+        for (const edit of [{ noteHistory: false }, { noteVersion: version }, { noteVersion: undefined }])
+          assert(!matchesNoteHandoff({ ...f.db.record, ...edit }, result.handoff, stamp(3)));
       }
     }
+  }
+});
+
+test('a lost timestamped append cannot fall back to an opaque release or reuse the note timestamp', async () => {
+  for (const version of [stamp(-1), stamp(0), stamp(1), stamp(2), id()]) {
+    const f = await handoffFixture('codex', true, false, true);
+    f.issue.version = f.handoff.version = f.approval.target.version = version;
+    assert.equal(f.db.record.noteHistory, true);
+    assert.equal(f.db.record.pending, 'note');
+    for (const keepMarker of [true, false]) {
+      if (!keepMarker) delete f.db.record.noteHistory;
+      assert.equal((await releaseReservationNote(f.req, f.host)).ok, false);
+      assert.equal(f.db.record.state, 'sealed');
+    }
+  }
+});
+
+test('timestamped or malformed issue revisions without history stop before the first write', async () => {
+  for (const version of [stamp(0), 'opaque', '2026-12-31T13:00:00Z']) {
+    const f = timestamped('claude');
+    f.live.version = f.ready.version = f.db.record.version = f.db.record.readyVersion = version;
+    delete f.host.readNoteContext;
+    assert.equal((await noteReservation(f.req, f.host)).ok, false);
+    assert.equal(f.db.writes, 0);
+    assert.equal(f.comments.length, 0);
   }
 });

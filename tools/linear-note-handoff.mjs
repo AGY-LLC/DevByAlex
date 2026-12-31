@@ -36,14 +36,22 @@ function ownerOf(scope, req, { record: r, ready, participants }) {
   if (owner && owner.executor === (owner.session.startsWith('codex:') ? 'Codex' : 'Claude Code')) return owner;
 }
 
+function historyRequired(record) {
+  return !uuid(record.readyVersion) || Object.hasOwn(record, 'noteHistory') || Object.hasOwn(record, 'noteVersion');
+}
+
+function ordered(record, handoffVersion) {
+  return record.noteHistory === true && laterNoteVersion(record.readyVersion, record.noteVersion) &&
+    laterNoteVersion(record.noteVersion, handoffVersion);
+}
+
 function verified(before, evidence) {
   const { record: r, ready } = before;
   const { issue, notes, handoff } = evidence;
   // The only accepted delta in the Ready snapshot is the handoff revision.
   // Require the actual note, even when its initial append timed out.
   return text(issue.version) && issue.version !== ready.version &&
-    (!Object.hasOwn(r, 'noteVersion') || (r.pending === 'noted' &&
-      laterNoteVersion(ready.version, r.noteVersion) && laterNoteVersion(r.noteVersion, issue.version))) &&
+    (!historyRequired(r) || (r.pending === 'noted' && ordered(r, issue.version))) &&
     same(issue, { ...ready, version: issue.version }) && evidence.complete === true &&
     uuid(notes?.[0]?.id) && (r.pending === 'note' || r.noteId === notes[0].id) &&
     same(notes, [{ id: notes[0].id, issue: r.issue, body: noteBody(r), coordinatorAuthored: true }]) &&
@@ -112,14 +120,13 @@ export async function releaseReservationNote(input, {
 
 // The publisher and reservation adapter both verify this receipt in addition
 // to their normal successor, policy, revision and repository checks.
-export function matchesNoteHandoff(old, receipt) {
+export function matchesNoteHandoff(old, receipt, successorVersion) {
   const decision = old?.noteRelease;
   if (Object.hasOwn(old ?? {}, 'unconfirmedNoteRevision') ||
       !uuid(decision?.approvalId) || !uuid(decision.handoffId) || !uuid(old.notice) || !uuid(old.noteId) ||
       old.noteId === decision.handoffId || old.state !== 'released' || Object.hasOwn(old, 'pending') ||
       ![old.rev, old.run, old.epoch, old.grantRevision].every(uuid) || !text(old.version) ||
-      (Object.hasOwn(old, 'noteVersion') && (!laterNoteVersion(old.readyVersion, old.noteVersion) ||
-        !laterNoteVersion(old.noteVersion, old.version))) ||
+      (historyRequired(old) && (!ordered(old, old.version) || !laterNoteVersion(old.version, successorVersion))) ||
       !text(old.readyVersion) || old.version === old.readyVersion) return false;
   const { ownerReleased, revoked, alexReleasedRun } = decision;
   return ((ownerReleased === true && revoked === false && alexReleasedRun === null) ||

@@ -5,7 +5,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
 import { check } from '../knowledge/workflow/linear.mjs';
-import { completeNoteContext, onlyNewNote } from './linear-note-history.mjs';
+import { completeNoteContext, noteTimestamp, onlyNewNote } from './linear-note-history.mjs';
 import { reservationEligible } from './linear-reservation-policy.mjs';
 
 const uuid = v => typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v);
@@ -127,13 +127,20 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
       WHERE issue_key=$1 AND row_version=$2 FOR UPDATE`, [key, req.revision])).rows[0]?.record;
     if (!r || !matches(scope, req, { ...policy, record: r }, actor)) return deny('reservation');
     const { ready } = policy;
+    // UUID snapshots belong to the original opaque-revision adapter.
+    // Timestamped issues always need the full context. Bind that decision
+    // before posting so a lost response cannot downgrade a future handoff.
+    const history = note && !uuid(ready.version);
+    if (note && (history ? !noteTimestamp(ready.version) || typeof readNoteContext !== 'function'
+      : readNoteContext !== undefined)) return deny('history');
     const mirror = note ? null : projection(r, ready);
     const next = { ...r, rev: randomUUID() };
     let expected = ready;
     let receipt, before;
     const context = () => external(() => readNoteContext(req.issue));
     if (note && confirm) {
-      if (r.state !== 'sealed' || r.pending !== 'note' || !uuid(r.notice) ||
+      if ((history ? r.noteHistory !== true : Object.hasOwn(r, 'noteHistory')) ||
+          Object.hasOwn(r, 'noteVersion') || r.state !== 'sealed' || r.pending !== 'note' || !uuid(r.notice) ||
           Object.hasOwn(r, 'noteId') || Object.hasOwn(r, 'projection')) return deny('receipt');
     } else if (confirm) {
       if (r.state !== 'sealed' || r.pending !== 'claim' || !same(r.projection, mirror) ||
@@ -148,7 +155,8 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
       if (r.state !== 'held' || Object.hasOwn(r, 'pending') || Object.hasOwn(r, 'projection'))
         return deny('reservation');
       if (note) {
-        if (Object.hasOwn(r, 'notice') || Object.hasOwn(r, 'noteId')) return deny('reservation');
+        if (['notice', 'noteId', 'noteVersion', 'noteHistory'].some(k => Object.hasOwn(r, k))) return deny('reservation');
+        if (history) next.noteHistory = true;
         Object.assign(next, { state: 'sealed', pending: 'note', notice: randomUUID() });
       } else Object.assign(next, { state: 'sealed', pending: 'claim', projection: mirror });
     }
@@ -170,7 +178,7 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     };
     if (!await current()) return deny('changed');
     if (note && confirm) {
-      if (readNoteContext !== undefined) {
+      if (history) {
         before = structuredClone(await context());
         if (!completeNoteContext(before, req.issue, ready.version) || !await current()) return deny('changed');
       }
