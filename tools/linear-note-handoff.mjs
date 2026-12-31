@@ -118,19 +118,26 @@ export async function releaseReservationNote(input, {
   } catch { return deny(attempted ? 'reconcile' : 'unavailable'); }
 }
 
-// The publisher and reservation adapter both verify this receipt in addition
-// to their normal successor, policy, revision and repository checks.
-export function matchesNoteHandoff(old, receipt, successorVersion) {
+// At release time no successor has been approved yet. The primary uses
+// this receipt only to persist the handoff under the original owner's lock.
+export function matchesNoteRelease(old, receipt) {
   const decision = old?.noteRelease;
   if (Object.hasOwn(old ?? {}, 'unconfirmedNoteRevision') ||
       !uuid(decision?.approvalId) || !uuid(decision.handoffId) || !uuid(old.notice) || !uuid(old.noteId) ||
       old.noteId === decision.handoffId || old.state !== 'released' || Object.hasOwn(old, 'pending') ||
       ![old.rev, old.run, old.epoch, old.grantRevision].every(uuid) || !text(old.version) ||
-      (historyRequired(old) && (!ordered(old, old.version) || !laterNoteVersion(old.version, successorVersion))) ||
+      (historyRequired(old) && !ordered(old, old.version)) ||
       !text(old.readyVersion) || old.version === old.readyVersion) return false;
   const { ownerReleased, revoked, alexReleasedRun } = decision;
   return ((ownerReleased === true && revoked === false && alexReleasedRun === null) ||
     (ownerReleased === false && revoked === true && alexReleasedRun === old.run)) &&
     same(receipt, { run: old.run, revision: old.rev, epoch: old.epoch, grantRevision: old.grantRevision,
       version: old.version, handoffSaved: true, ownerReleased, revoked, alexReleasedRun });
+}
+
+// Both the publisher and reservation adapter must check the successor's
+// independently approved revision before admitting another session.
+export function matchesNoteHandoff(old, receipt, successorVersion) {
+  return matchesNoteRelease(old, receipt) &&
+    (!historyRequired(old) || laterNoteVersion(old.version, successorVersion));
 }

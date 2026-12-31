@@ -1,5 +1,5 @@
 import { isDeepStrictEqual as same } from 'node:util';
-import { releaseReservationNote, matchesNoteHandoff } from '../tools/linear-note-handoff.mjs';
+import { releaseReservationNote, matchesNoteRelease, matchesNoteHandoff } from '../tools/linear-note-handoff.mjs';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -603,6 +603,8 @@ test('a handoff needs its own newer revision, including after a lost final read'
       assert.equal(result.ok, version === stamp(2));
       assert.equal(result.canStart, false);
       if (result.ok) {
+        assert(matchesNoteRelease(f.db.record, result.handoff));
+        assert(!matchesNoteRelease(f.db.record, { ...result.handoff, version: stamp(1) }));
         assert(matchesNoteHandoff(f.db.record, result.handoff, stamp(3)));
         for (const stale of [undefined, id(), stamp(-1), stamp(0), stamp(1), stamp(2)])
           assert(!matchesNoteHandoff(f.db.record, result.handoff, stale));
