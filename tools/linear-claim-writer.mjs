@@ -48,7 +48,32 @@ export function confirmClaim(input, host) {
   return transition(input, host, true);
 }
 
-async function transition(input, { pool, scope: route, authenticate, readLive, acknowledgedVersion }, confirm) {
+// Offline alternative. The trusted host provides only an append operation
+// and a fresh lookup that verifies the comment belongs to the coordinator.
+// Commit the one-use intent before any external write. A lost response leaves
+// a sealed row for reconciliation. Neither mode can resume the other mode.
+export async function noteReservation(input, host) {
+  try {
+    const request = structuredClone(input);
+    const adapter = { ...host, scope: structuredClone(host.scope) };
+    if (typeof adapter.appendNote !== 'function' || typeof adapter.readNote !== 'function')
+      return deny('invalid');
+    const seal = await transition(request, adapter, false, true);
+    if (!seal.ok) return seal;
+    const result = await transition({ ...request, revision: seal.revision }, adapter, true, true);
+    return result.ok ? result : deny('reconcile');
+  } catch {
+    return deny('reconcile');
+  }
+}
+
+function noteBody(r) {
+  return `Reservation only · ${r.executor} · reference ${r.notice} · check in by ${new Date(r.expiresAt).toISOString()}. ` +
+    'Check current ownership with the coordinator. Expiry does not release the reservation.';
+}
+
+async function transition(input, { pool, scope: route, authenticate, readLive, acknowledgedVersion,
+  appendNote, readNote }, confirm, note = false) {
   // pg-pool removes its idle error listener on checkout. A connection can
   // drop between queries while we await tracker or identity evidence.
   const lost = new AbortController();
@@ -101,10 +126,14 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
       WHERE issue_key=$1 AND row_version=$2 FOR UPDATE`, [key, req.revision])).rows[0]?.record;
     if (!r || !matches(scope, req, { ...policy, record: r }, actor)) return deny('reservation');
     const { ready } = policy;
-    const mirror = projection(r, ready);
+    const mirror = note ? null : projection(r, ready);
     const next = { ...r, rev: randomUUID() };
     let expected = ready;
-    if (confirm) {
+    let receipt;
+    if (note && confirm) {
+      if (r.state !== 'sealed' || r.pending !== 'note' || !uuid(r.notice) ||
+          Object.hasOwn(r, 'noteId') || Object.hasOwn(r, 'projection')) return deny('receipt');
+    } else if (confirm) {
       if (r.state !== 'sealed' || r.pending !== 'claim' || !same(r.projection, mirror) ||
           typeof acknowledgedVersion !== 'string' || !acknowledgedVersion.trim() ||
           acknowledgedVersion === ready.version) return deny('receipt');
@@ -116,15 +145,34 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     } else {
       if (r.state !== 'held' || Object.hasOwn(r, 'pending') || Object.hasOwn(r, 'projection'))
         return deny('reservation');
-      Object.assign(next, { state: 'sealed', pending: 'claim', projection: mirror });
+      if (note) {
+        if (Object.hasOwn(r, 'notice') || Object.hasOwn(r, 'noteId')) return deny('reservation');
+        Object.assign(next, { state: 'sealed', pending: 'note', notice: randomUUID() });
+      } else Object.assign(next, { state: 'sealed', pending: 'claim', projection: mirror });
     }
     const current = async () => {
       const live = await external(() => readLive(req.issue));
       if (!same(live, expected) || !same(await external(authenticate), actor)) return false;
+      if (note) return !receipt || same(receipt, await external(() => readNote(req.issue, receipt.id)));
       return !confirm || check({ action: 'start', scope, issues: [live],
         run: { ...mirror.claim, version: live.version } });
     };
     if (!await current()) return deny('changed');
+    if (note && confirm) {
+      // Recheck the database clock after waiting on locks and live reads.
+      const valid = await client.query(`SELECT 1 FROM agy_claim_authority a JOIN agy_claims c USING(issue_key)
+        WHERE a.issue_key=$1 AND ${livePolicy} AND ${liveLease} AND c.record=$4::jsonb`, [...args, r]);
+      if (valid.rowCount !== 1 || Date.now() >= r.expiresAt) return deny('changed');
+      const body = noteBody(r);
+      const id = await external(() => appendNote({ issue: req.issue, body }));
+      if (!uuid(id)) return deny('receipt');
+      receipt = { id, issue: req.issue, body, coordinatorAuthored: true };
+      if (!await current()) return deny('changed');
+      // This is evidence of a reservation only. Keep the row sealed, never
+      // synthesize a Claimed issue or make the normal start gate eligible.
+      next.pending = 'noted';
+      next.noteId = id;
+    }
     const updated = await client.query(`UPDATE agy_claims c SET row_version=$4, record=$5::jsonb
       FROM agy_claim_authority a WHERE c.issue_key=$1 AND a.issue_key=c.issue_key
       AND ${livePolicy} AND ${liveLease} AND c.record=$6::jsonb
@@ -142,6 +190,8 @@ async function transition(input, { pool, scope: route, authenticate, readLive, a
     discard = false;
     if (!await current() || (await client.query(valid, saved)).rowCount !== 1 ||
         signal.aborted || Date.now() >= r.expiresAt || performance.now() - start >= 10_000) throw Error();
+    if (note) return { ok: true, canStart: false, revision: next.rev, reference: next.notice,
+      ...(confirm ? { noteId: next.noteId } : {}) };
     return { ok: true, canStart: false, revision: next.rev, confirmed: confirm,
       ...(confirm ? { version: next.version } : { projection: mirror }) };
   } catch {

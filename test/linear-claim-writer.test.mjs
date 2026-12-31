@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID as id, createHash } from 'node:crypto';
-import { sealClaim, confirmClaim } from '../tools/linear-claim-writer.mjs';
+import { sealClaim, confirmClaim, noteReservation } from '../tools/linear-claim-writer.mjs';
 
 function fixture(provider = 'codex') {
   const route = { workspace: id(), team: id(), slug: 'sample/project', repository: '123', base: 'main' };
@@ -167,5 +167,108 @@ test('socket failure during a stalled read interrupts it and discards the checke
     assert.equal(f.db.discard, true);
     assert.equal(f.client.listenerCount('error'), 0);
     assert.equal(f.db.record.state, failAt === 1 ? 'held' : 'reconcile');
+  }
+});
+
+function notes(provider) {
+  const f = fixture(provider);
+  const live = structuredClone(f.ready);
+  const comments = [];
+  f.host.readLive = () => live;
+  f.host.appendNote = input => {
+    assert.deepEqual(Object.keys(input).sort(), ['body', 'issue']);
+    assert.equal(f.db.record.pending, 'note');
+    assert.equal(f.db.record.state, 'sealed');
+    const row = { ...input, id: id(), coordinatorAuthored: true };
+    comments.push(row);
+    return row.id;
+  };
+  f.host.readNote = (issue, key) => comments.find(row => row.id === key && row.issue === issue);
+  return { ...f, comments, live };
+}
+
+test('a verified note reserves once without making a Ready issue claimable by the worker', async () => {
+  for (const provider of ['codex', 'claude']) {
+    const f = notes(provider);
+    const out = await noteReservation(f.req, f.host);
+    const { record } = f.db;
+    assert.deepEqual(out, { ok: true, canStart: false, reference: record.notice,
+      noteId: f.comments[0].id, revision: record.rev });
+    assert.equal(record.state, 'sealed');
+    assert.equal(record.pending, 'noted');
+    assert.equal(record.noteId, out.noteId);
+    assert.equal(record.projection, undefined);
+    assert.deepEqual(f.live, f.ready);
+    const body = f.comments[0].body;
+    for (const field of [record.executor, record.notice, new Date(record.expiresAt).toISOString()])
+      assert(body.includes(field));
+    for (const field of [f.req.secret, record.credential, record.session, record.run,
+      record.epoch, record.grantRevision, record.rev]) assert(!body.includes(field));
+    for (const revision of [f.req.revision, record.rev]) {
+      for (const fn of [noteReservation, sealClaim, confirmClaim])
+        assert.equal((await fn({ ...f.req, revision }, f.host)).ok, false);
+    }
+    assert.equal(f.comments.length, 1);
+  }
+});
+
+test('a human edit during append survives and stops the receipt for either executor', async () => {
+  for (const provider of ['codex', 'claude']) {
+    for (const edit of [
+      { state: 'Blocked' }, { state: 'Waiting on Alex' }, { labels: ['alarm-1', 'Alex decision'] },
+      { assignee: id() }, { delegate: id() }, { pendingDecision: true }, { version: id() },
+      { githubVersion: id() }, { openPR: true }, { hold: true }, { prHold: true }
+    ]) {
+      const f = notes(provider);
+      const append = f.host.appendNote;
+      f.host.appendNote = input => { Object.assign(f.live, edit); return append(input); };
+      const out = await noteReservation(f.req, f.host);
+      assert.deepEqual(out, { ok: false, canStart: false, reason: 'reconcile' });
+      assert.deepEqual(f.live, { ...f.ready, ...edit });
+      assert.equal(f.db.record.pending, 'note');
+      assert.equal(f.comments.length, 1);
+    }
+  }
+});
+
+test('no notes before a durable seal, on another session, or after a changed pre-read', async () => {
+  for (const change of [
+    f => { f.req.secret = id(); }, f => { f.req.epoch = id(); },
+    f => { f.host.readNote = undefined; }, f => { f.live.prHold = true; },
+    f => { f.host.authenticate = () => ({ ...f.actor, session: 'codex:' + id() }); },
+    f => { f.db.record.expiresAt = Date.now() - 1; }, f => { f.db.lost = true; },
+    f => { f.host.readLive = () => f.db.commits ? { ...f.live, hold: true } : f.live; },
+    f => { f.host.readLive = () => f.db.commits ? { ...f.live, state: 'Blocked' } : f.live; }
+  ]) {
+    const f = notes();
+    change(f);
+    const out = await noteReservation(f.req, f.host);
+    assert(!out.ok && !out.canStart);
+    assert.equal(f.comments.length, 0);
+  }
+  const f = notes();
+  const claim = await sealClaim(f.req, f.host);
+  assert.equal((await noteReservation({ ...f.req, revision: claim.revision }, f.host)).ok, false);
+  assert.equal(f.comments.length, 0);
+});
+
+test('a missing, mismatched or uncertain note stays reserved without a duplicate retry', async () => {
+  for (const edit of [
+    f => { f.host.readNote = () => null; },
+    f => { f.host.readNote = () => ({ ...f.comments[0], coordinatorAuthored: false }); },
+    f => { f.host.readNote = () => ({ ...f.comments[0], issue: id() }); },
+    f => { f.host.readNote = () => ({ ...f.comments[0], id: id() }); },
+    f => { f.host.readNote = () => ({ ...f.comments[0], body: 'another comment' }); },
+    f => { const add = f.host.appendNote; f.host.appendNote = v => { add(v); throw Error('lost'); }; },
+    f => { f.host.readNote = () => f.db.commits === 2 ? null : f.comments[0]; },
+    f => { f.host.readNote = () => { f.db.lost = true; return f.comments[0]; }; }
+  ]) {
+    const f = notes();
+    edit(f);
+    const out = await noteReservation(f.req, f.host);
+    assert.deepEqual(out, { ok: false, canStart: false, reason: 'reconcile' });
+    assert(['sealed', 'reconcile'].includes(f.db.record.state));
+    assert.equal((await noteReservation({ ...f.req, revision: f.db.record.rev }, f.host)).ok, false);
+    assert.equal(f.comments.length, 1);
   }
 });
